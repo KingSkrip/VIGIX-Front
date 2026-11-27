@@ -30,9 +30,9 @@ export const APP_CONFIG: AppConfig = {
   // ========================================
   // LOCAL
   // ========================================
-  apiUrl: 'http://localhost:8000/api/',
-  apiBase: 'http://localhost:8000',
-  apiLanUrl: 'http://192.168.100.86:8000/api/', // ← IP real de LAN
+  apiUrl: 'https://discussed-let-occasional-ebook.trycloudflare.com/api/',
+  apiBase: 'https://discussed-let-occasional-ebook.trycloudflare.com',
+  apiLanUrl: 'https://discussed-let-occasional-ebook.trycloudflare.com/api/', // ← IP real de LAN
   tcpPort: '9100',
   empresa: '03',
   reverb: {

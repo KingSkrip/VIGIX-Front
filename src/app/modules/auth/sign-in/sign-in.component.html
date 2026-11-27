@@ -75,7 +75,7 @@
          PANEL DEL FORMULARIO
     ============================================================ -->
   <section
-    class="login-shell relative flex min-h-screen min-h-dvh items-start justify-center overflow-x-clip px-4 pt-20 [-webkit-text-size-adjust:100%] sm:px-8 lg:items-center lg:px-12 lg:py-12 max-sm:items-center max-sm:pt-[max(1.5rem,calc(env(safe-area-inset-top)+1rem))] max-sm:pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] max-sm:pl-[max(1rem,env(safe-area-inset-left))] max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-[359.98px]:pl-[max(0.75rem,env(safe-area-inset-left))] max-[359.98px]:pr-[max(0.75rem,env(safe-area-inset-right))]"
+    class="login-shell relative flex min-h-screen min-h-dvh items-start justify-center overflow-x-clip px-4 pt-20 [-webkit-text-size-adjust:100%] sm:px-8 lg:items-center lg:px-12 lg:py-12 max-sm:items-start max-sm:pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] max-sm:pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] max-sm:pl-[max(1rem,env(safe-area-inset-left))] max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-[359.98px]:pl-[max(0.75rem,env(safe-area-inset-left))] max-[359.98px]:pr-[max(0.75rem,env(safe-area-inset-right))]"
   >
     <!-- Fondo decorativo móvil -->
     <div
@@ -91,7 +91,7 @@
         <img
           [src]="assets.logos.login.mobile"
           alt="CheckGuard"
-          class="login-logo size-40 object-contain max-sm:size-[clamp(5.5rem,min(36vw,18dvh),10rem)] max-[299.98px]:size-[5.5rem]"
+          class="login-logo size-40 object-contain max-sm:size-[clamp(4.5rem,min(26vw,13dvh),7rem)] max-[299.98px]:size-[4.5rem]"
         />
       </div>
 
@@ -103,11 +103,8 @@
           <h1
             class="font-display text-2xl font-semibold tracking-tight sm:text-3xl max-sm:text-[clamp(1.375rem,6.2vw,1.5rem)] max-sm:leading-[1.2]"
           >
-            Bienvenido de vuelta
+            Bienvenido
           </h1>
-          <p class="mt-1.5 text-sm text-black dark:text-white">
-            Elige cómo quieres iniciar tu turno.
-          </p>
         </header>
 
         <!-- ALERTA -->
@@ -298,13 +295,14 @@
         <!-- ====================== HUELLA ====================== -->
         @if (method === 'biometric') {
           <div class="panel-in flex flex-col items-center text-center">
+            <!-- Icono (también es tocable) -->
             <button
               type="button"
               (click)="signInWithBiometric()"
-              [disabled]="loading || !biometricSupported"
-              class="bio-btn group relative grid size-40 place-items-center rounded-full [-webkit-tap-highlight-color:transparent] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-accent-500/50 disabled:cursor-not-allowed disabled:opacity-50 max-sm:size-[clamp(8rem,42vw,10rem)]"
+              [disabled]="loading || !canUsePasskey"
+              class="bio-btn group relative grid place-items-center rounded-full [-webkit-tap-highlight-color:transparent] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-accent-500/50 disabled:cursor-not-allowed disabled:opacity-50 max-sm:size-[clamp(8rem,42vw,10rem)]"
               [class.bio-btn--busy]="loading"
-              aria-label="Desbloquear con huella o patrón del teléfono"
+              aria-label="Iniciar sesión con datos biométricos"
             >
               <span
                 class="bio-ring absolute inset-[0.9rem] rounded-full border-2 border-accent-500 opacity-0"
@@ -324,27 +322,35 @@
               </span>
             </button>
 
-            <h2 class="mt-6 font-display text-lg font-semibold text-black dark:text-white">
-              Desbloquea con tu dispositivo
+            <h2 class="mt-2 font-display text-lg font-semibold text-black dark:text-white">
+              Usar datos biométricos
             </h2>
-            <p class="mt-1.5 max-w-xs text-sm text-black dark:text-white">
-              @if (biometricSupported) {
-                Usa tu huella, rostro o patrón. Solo funciona en el teléfono donde configuraste tu
-                acceso.
+
+            <p class="mt-1 max-w-xs text-sm text-black dark:text-white">
+              @if (canUsePasskey) {
               } @else {
                 Este dispositivo no tiene huella o bloqueo de pantalla disponible para el navegador.
               }
             </p>
 
+            <!-- Salida a contraseña -->
+            <button
+              type="button"
+              (click)="setMethod('password')"
+              class="mt-2 inline-flex min-h-11 items-center justify-center px-4 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-accent-400 dark:hover:text-accent-300"
+            >
+              Usar mi contraseña
+            </button>
+
             <p
-              class="mt-5 flex items-center gap-2 rounded-full bg-primary-50 px-3.5 py-1.5 text-xs font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-300 max-sm:max-w-full max-sm:text-left"
+              class="mt-2 flex items-center gap-2 rounded-full bg-primary-50 px-3.5 py-1.5 text-xs font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-300 max-sm:max-w-full max-sm:text-left"
             >
               <mat-icon
                 [svgIcon]="'heroicons_outline:shield-check'"
                 class="!h-4 !w-4 shrink-0"
                 aria-hidden="true"
               ></mat-icon>
-              Tus datos biométricos nunca salen del teléfono
+              Tus datos nunca salen del teléfono
             </p>
           </div>
         }

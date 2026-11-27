@@ -1,6 +1,7 @@
 
 import { HttpClient } from '@angular/common/http';
 import {
+    inject,
     Inject,
     Injectable,
     PLATFORM_ID,
@@ -23,12 +24,13 @@ import { AuthUtils } from '../../types/users/auth.utils';
 import { UserService } from '../users/user.service';
 import { APP_CONFIG } from '../../../config/app-config';
 import { DeviceInfoService } from '../../../../shared/devicesInfo/device-info.service';
+import { PasskeyService } from './passkey.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
     private _authenticated = false;
     private apiUrl = APP_CONFIG.apiUrl;
-
+    private _passkey = inject(PasskeyService);
     /**
      * Identifica si el código se está ejecutando en el navegador.
      * Evita errores de localStorage durante SSR.
@@ -39,6 +41,7 @@ export class AuthService {
      * Evita múltiples peticiones simultáneas de validación.
      */
     private _checkInFlight$: Observable<boolean> | null = null;
+    private _signOutInFlight$: Observable<boolean> | null = null;
 
     constructor(
         private _httpClient: HttpClient,
@@ -124,44 +127,71 @@ export class AuthService {
     // --------------------------------------------------
     // SIGN IN
     // --------------------------------------------------
+signIn(
+    credentials: { email: string; password: string },
+    replaceSession = false,
+): Observable<any> {
+    if (this._authenticated) {
+        return throwError(() => new Error('User is already logged in.'));
+    }
 
+    return from(this._deviceInfoService.getDeviceInfo()).pipe(
+        switchMap((deviceInfo) => {
+            const payload = {
+                email: credentials.email,
+                password: credentials.password,
+                device: deviceInfo,
+                replace_session: replaceSession,
+            };
 
-    signIn(credentials: {
-        email: string;
-        password: string;
-    }): Observable<any> {
+            return this._httpClient
+                .post<any>(`${this.apiUrl}auth/login`, payload)
+                .pipe(
+                    map((response) => {
+                        const data = response.data;
+
+                        if (!data?.token || !data?.user) {
+                            throw new Error('Respuesta de autenticación inválida.');
+                        }
+
+                        this.encrypt = data.token;
+                        this._authenticated = true;
+                        this._userService.user = {
+                            ...data.user,
+                            permissions: data.permissions ?? [],
+                            sub_permissions: data.subpermissions ?? [],
+                        };
+
+                        return data;
+                    }),
+                );
+        }),
+    );
+}
+
+    signInWithPasskey(): Observable<any> {
         if (this._authenticated) {
-            return throwError(
-                () => new Error('User is already logged in.'),
-            );
+            return throwError(() => new Error('User is already logged in.'));
         }
 
         return from(this._deviceInfoService.getDeviceInfo()).pipe(
-            switchMap((deviceInfo) => {
-                const payload = {
-                    ...credentials,
-                    device: deviceInfo,
+            switchMap((deviceInfo) => from(this._passkey.login(deviceInfo))),
+            map((response) => {
+                const data = response.data;
+
+                if (!data?.token || !data?.user) {
+                    throw new Error('Respuesta de autenticación inválida.');
+                }
+
+                this.encrypt = data.token;
+                this._authenticated = true;
+                this._userService.user = {
+                    ...data.user,
+                    permissions: data.permissions ?? [],
+                    sub_permissions: data.subpermissions ?? [],
                 };
 
-                return this._httpClient
-                    .post<any>(`${this.apiUrl}auth/login`, payload)
-                    .pipe(
-                        map((response) => {
-                            const data = response.data;
-
-                            if (!data?.token || !data?.user) {
-                                throw new Error(
-                                    'Respuesta de autenticación inválida.',
-                                );
-                            }
-
-                            this.encrypt = data.token;
-                            this._authenticated = true;
-                            this._userService.user = data.user;
-
-                            return data;
-                        }),
-                    );
+                return data;
             }),
         );
     }
@@ -189,8 +219,7 @@ export class AuthService {
     // --------------------------------------------------
     // SIGN OUT
     // --------------------------------------------------
-
-    signOut(): Observable<any> {
+    signOut(): Observable<boolean> {
         const token = this.encrypt;
 
         if (!token) {
@@ -198,16 +227,33 @@ export class AuthService {
             return of(true);
         }
 
-        return this._httpClient
-            .post(`${this.apiUrl}auth/logout`, {})
-            .pipe(
-                catchError(() => of(true)),
-                finalize(() => {
-                    this.clearSession();
-                }),
-            );
-    }
+        if (this._signOutInFlight$) {
+            return this._signOutInFlight$;
+        }
 
+        this._signOutInFlight$ = this._httpClient
+            .post(
+                `${this.apiUrl}auth/logout`,
+                {},
+                { headers: { Authorization: `Bearer ${token}` } },
+            )
+            .pipe(
+                catchError((error) => {
+                    console.error('Error al cerrar sesión:', error);
+                    return of(null);
+                }),
+                map(() => {
+                    this.clearSession();
+                    return true;
+                }),
+                finalize(() => {
+                    this._signOutInFlight$ = null;
+                }),
+                shareReplay(1),
+            );
+
+        return this._signOutInFlight$;
+    }
     // --------------------------------------------------
     // SIGN UP
     // --------------------------------------------------
@@ -255,9 +301,12 @@ export class AuthService {
             return of(false);
         }
 
+        // if (AuthUtils.isTokenExpired(token)) {
+        //     this.clearSession();
+        //     return of(false);
+        // }
         if (AuthUtils.isTokenExpired(token)) {
-            this.clearSession();
-            return of(false);
+            return this.signOut().pipe(map(() => false));
         }
 
         if (this._authenticated) {

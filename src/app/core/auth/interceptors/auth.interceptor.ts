@@ -4,17 +4,10 @@ import {
     HttpHandlerFn,
     HttpRequest,
 } from '@angular/common/http';
-
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { EMPTY, Observable, catchError, throwError } from 'rxjs';
 
-
-import {
-    EMPTY,
-    Observable,
-    catchError,
-    throwError,
-} from 'rxjs';
 import { AuthService } from '../services/auth/auth.service';
 import { AuthUtils } from '../types/users/auth.utils';
 
@@ -22,76 +15,61 @@ export const authInterceptor = (
     req: HttpRequest<unknown>,
     next: HttpHandlerFn,
 ): Observable<HttpEvent<unknown>> => {
-
     const authService = inject(AuthService);
     const router = inject(Router);
 
-    // 🔥 VALIDACIÓN PROACTIVA ANTES DEL REQUEST
-    if (
-        authService.encrypt &&
-        AuthUtils.isTokenExpired(authService.encrypt)
-    ) {
+    // Login y logout pasan directo: el logout ya trae su propio header
+    // y debe salir aunque el token esté caducado.
+const isAuthEndpoint =
+    req.url.includes('auth/login') ||
+    req.url.includes('auth/logout') ||
+    req.url.includes('auth/passkeys/login');
 
-        authService.signOut();
-
-        router.navigateByUrl('sign-in');
-
-        // No dejamos que salga el request
-        return EMPTY;
-
+    if (isAuthEndpoint) {
+        return next(req);
     }
 
-    let newReq = req.clone();
-
-    // Agregar Authorization
-    if (
-        authService.encrypt &&
-        !AuthUtils.isTokenExpired(authService.encrypt)
-    ) {
-
-        newReq = req.clone({
-
-            headers: req.headers.set(
-                'Authorization',
-                'Bearer ' + authService.encrypt,
-            ),
-
+    const forceSignOut = (): Observable<never> => {
+        authService.signOut().subscribe(() => {
+            router.navigateByUrl('/sign-in');
         });
+        return EMPTY;
+    };
 
+    const token = authService.encrypt;
+
+//     console.log('[AUTH DEBUG]', {
+//     url: req.url,
+//     tokenExists: !!token,
+//     tokenLength: token?.length ?? 0,
+//     authenticated: authService.authenticated,
+// });
+
+    // Token vencido: avisar al backend y no mandar el request
+    if (token && AuthUtils.isTokenExpired(token)) {
+        return forceSignOut();
     }
 
-    return next(newReq).pipe(
+    const authReq = token
+        ? req.clone({ headers: req.headers.set('Authorization', `Bearer ${token}`) })
+        : req;
 
+    return next(authReq).pipe(
         catchError((error) => {
-
             if (
-                error instanceof HttpErrorResponse &&
-                error.status === 401
-            ) {
+    error instanceof HttpErrorResponse &&
+    error.status === 401
+) {
+    const isPasskeyStatus = req.url.includes('/auth/passkeys/status');
 
-                // No cerrar sesión si el 401 viene del login
-                const isSignInRequest =
-                    req.url.includes('/auth/sign-in');
+    if (isPasskeyStatus) {
+        console.error('[PASSKEY] Error de autenticación al consultar status');
+        return throwError(() => error);
+    }
 
-                if (isSignInRequest) {
-
-                    return throwError(() => error);
-
-                }
-
-                authService.signOut();
-
-                router.navigateByUrl('sign-in');
-
-                // Puedes regresar el error o detenerlo
-                return EMPTY;
-
-            }
-
+    return forceSignOut();
+}
             return throwError(() => error);
-
         }),
-
     );
-
 };

@@ -1,5 +1,6 @@
-
 import { Injectable } from '@angular/core';
+
+export type DisplayMode = 'browser' | 'standalone' | 'minimal-ui' | 'fullscreen';
 
 export interface DeviceInfo {
     uuid: string;
@@ -13,12 +14,17 @@ export interface DeviceInfo {
     browser_version: string;
     app_version: string;
     platform: string;
+    display_mode: DisplayMode;
     metadata: {
         user_agent: string;
         language: string;
         screen: string;
     };
 }
+
+const STORAGE_KEY = 'vigix_device_uuid';
+const IDB_NAME = 'vigix';
+const IDB_STORE = 'kv';
 
 @Injectable({ providedIn: 'root' })
 export class DeviceInfoService {
@@ -27,15 +33,7 @@ export class DeviceInfoService {
         const ua = navigator.userAgent;
         const uaData = (navigator as any).userAgentData;
 
-        // UUID persistente por navegador.
-        const storageKey = 'vigix_device_uuid';
-
-        let uuid = localStorage.getItem(storageKey);
-
-        if (!uuid) {
-            uuid = crypto.randomUUID();
-            localStorage.setItem(storageKey, uuid);
-        }
+        const uuid = await this.getStableUuid();
 
         // Sistema operativo.
         let operatingSystem = 'Unknown';
@@ -88,7 +86,7 @@ export class DeviceInfoService {
             uaData?.mobile === true ||
             /Android|iPhone|iPod|Mobile/i.test(ua);
 
-        const deviceType = isTablet
+        const deviceType: 'desktop' | 'mobile' | 'tablet' = isTablet
             ? 'tablet'
             : isMobile
                 ? 'mobile'
@@ -122,11 +120,9 @@ export class DeviceInfoService {
         if (/Samsung/i.test(ua)) brand = 'Samsung';
         if (/iPhone|iPad|Macintosh/i.test(ua)) brand = 'Apple';
 
-        const deviceName = `${operatingSystem} ${deviceType}`;
-
         return {
             uuid,
-            name: deviceName,
+            name: `${operatingSystem} ${deviceType}`,
             brand,
             model,
             device_type: deviceType,
@@ -136,6 +132,7 @@ export class DeviceInfoService {
             browser_version: browserVersion,
             app_version: '1.0.0',
             platform: 'web',
+            display_mode: this.getDisplayMode(),
 
             metadata: {
                 user_agent: ua,
@@ -143,5 +140,92 @@ export class DeviceInfoService {
                 screen: `${screen.width}x${screen.height}`,
             },
         };
+    }
+
+    /**
+     * 'browser' en una pestaña normal; 'standalone' (o similar)
+     * cuando la app está instalada como PWA.
+     */
+    getDisplayMode(): DisplayMode {
+        // iOS Safari (PWA agregada a pantalla de inicio)
+        if ((navigator as any).standalone === true) {
+            return 'standalone';
+        }
+
+        const modes: DisplayMode[] = ['standalone', 'fullscreen', 'minimal-ui'];
+
+        for (const mode of modes) {
+            if (window.matchMedia(`(display-mode: ${mode})`).matches) {
+                return mode;
+            }
+        }
+
+        return 'browser';
+    }
+
+    // ---------------------------------------------------------------
+    // UUID estable: localStorage + IndexedDB (se restauran entre sí)
+    // ---------------------------------------------------------------
+
+    private async getStableUuid(): Promise<string> {
+        let fromLs: string | null = null;
+
+        try {
+            fromLs = localStorage.getItem(STORAGE_KEY);
+        } catch {
+            // localStorage bloqueado
+        }
+
+        const fromIdb = await this.idbGet(STORAGE_KEY).catch(() => null);
+
+        const uuid = fromLs || fromIdb || crypto.randomUUID();
+
+        // Restaura el que falte
+        try {
+            localStorage.setItem(STORAGE_KEY, uuid);
+        } catch {
+            // ignorar
+        }
+
+        await this.idbSet(STORAGE_KEY, uuid).catch(() => {});
+
+        // Pide al navegador que no borre el almacenamiento solo
+        try {
+            await navigator.storage?.persist?.();
+        } catch {
+            // ignorar
+        }
+
+        return uuid;
+    }
+
+    private openDb(): Promise<IDBDatabase> {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    private async idbGet(key: string): Promise<string | null> {
+        const db = await this.openDb();
+
+        return new Promise((resolve, reject) => {
+            const req = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => resolve((req.result as string) ?? null);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    private async idbSet(key: string, value: string): Promise<void> {
+        const db = await this.openDb();
+
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(value, key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
     }
 }

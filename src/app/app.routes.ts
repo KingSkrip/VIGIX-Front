@@ -6,28 +6,14 @@ import { AuthGuard } from './core/auth/guards/auth.guard';
 import { LayoutComponent } from './layout/layout.component';
 
 export const appRoutes: Route[] = [
+    { path: '', pathMatch: 'full', redirectTo: 'sign-in' },
+    { path: 'signed-in-redirect', pathMatch: 'full', redirectTo: 'dashboard' },
 
-    // Redirección inicial
-    {
-        path: '',
-        pathMatch: 'full',
-        redirectTo: 'sign-in',
-    },
-
-    // Redirección después de iniciar sesión
-    {
-        path: 'signed-in-redirect',
-        pathMatch: 'full',
-        redirectTo: 'dashboard',
-    },
-
-    // Rutas para usuarios NO autenticados
+    // Rutas para usuarios NO autenticados (sin layout)
     {
         path: '',
         canActivate: [NoAuthGuard],
         canActivateChild: [NoAuthGuard],
-        component: LayoutComponent,
-        data: { layout: 'empty' },
         children: [
             {
                 path: 'sign-in',
@@ -37,7 +23,7 @@ export const appRoutes: Route[] = [
         ],
     },
 
-    // Rutas para usuarios autenticados
+    // Rutas para usuarios autenticados (con layout)
     {
         path: '',
         canActivate: [AuthGuard],
@@ -52,9 +38,5 @@ export const appRoutes: Route[] = [
         ],
     },
 
-    // Ruta no encontrada
-    {
-        path: '**',
-        redirectTo: '404-not-found',
-    },
+    { path: '**', redirectTo: 'sign-in' },
 ];

@@ -57,6 +57,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "allowedHosts": ["ozone-peoples-scenario-planners.trycloudflare.com"]
+          },
           "configurations": {
             "production": {
               "buildTarget": "Check-Guard-Front:build:production"

@@ -27,6 +27,7 @@
     "@ng-icons/core": "^34.0.0",
     "@ng-icons/heroicons": "^34.0.0",
     "@ng-icons/lucide": "^34.0.0",
+    "@simplewebauthn/browser": "^14.0.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",

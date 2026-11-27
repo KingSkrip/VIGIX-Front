@@ -1,61 +1,318 @@
 <div
-    class="flex h-dvh w-full flex-col overflow-hidden bg-white text-gray-900 dark:bg-dark-900 dark:text-gray-100"
+  class="flex h-dvh w-full flex-col overflow-hidden bg-white text-gray-900 dark:bg-dark-900 dark:text-gray-100"
 >
-    <!-- ================= BARRA SUPERIOR ================= -->
-    <header
-        class="flex h-14 shrink-0 items-center gap-3 border-b border-black/10 px-4 dark:border-white/10"
+  <!-- ================= BARRA SUPERIOR ================= -->
+  <header
+    class="flex h-14 shrink-0 items-center gap-3 border-b border-black/10 px-4 dark:border-white/10"
+  >
+    <button
+      type="button"
+      class="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+      aria-label="Mostrar u ocultar menú"
+      (click)="toggleSidebar()"
     >
+      <mat-icon svgIcon="heroicons_outline:bars-3" class="!h-5 !w-5" aria-hidden="true"></mat-icon>
+    </button>
+
+    <a routerLink="/" class="flex h-full items-center" aria-label="VIGIX - Inicio">
+      <img
+        [src]="assets.logos.lateral"
+        alt="VIGIX"
+        class="h-11 w-auto max-w-40 object-contain"
+        draggable="false"
+      />
+    </a>
+
+    <div class="flex-1"></div>
+
+    <!-- Capa para cerrar menús -->
+    @if (userMenuOpen() || notificationsOpen()) {
+      <div class="fixed inset-0 z-40" (click)="closeMenus()"></div>
+    }
+
+    <div class="relative z-50 flex items-center gap-2">
+      <!-- ================= NOTIFICACIONES ================= -->
+      <div class="relative">
         <button
-            type="button"
-            class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/10"
-            aria-label="Mostrar u ocultar menú"
-            (click)="toggleSidebar()"
+          type="button"
+          class="relative flex h-10 w-10 items-center justify-center rounded-full bg-black/5 transition-colors hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20"
+          [class.!bg-blue-500/20]="notificationsOpen()"
+          aria-label="Notificaciones"
+          [attr.aria-expanded]="notificationsOpen()"
+          (click)="toggleNotifications()"
         >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+          <mat-icon
+            svgIcon="heroicons_outline:bell"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+
+          @if (unreadCount() > 0) {
+            <span
+              class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white"
+            >
+              {{ unreadCount() > 9 ? '9+' : unreadCount() }}
+            </span>
+          }
         </button>
 
-        <span class="text-lg font-bold tracking-tight">VIGIX</span>
+        @if (notificationsOpen()) {
+          <div
+            class="absolute right-0 top-12 w-80 overflow-hidden rounded-xl border border-black/10 bg-white shadow-2xl dark:border-white/10 dark:bg-dark-800"
+          >
+            <div class="flex items-center justify-between px-4 py-3">
+              <h3 class="text-lg font-bold">Notificaciones</h3>
 
-        <!-- Espacio central (buscador, título de la vista, etc.) -->
-        <div class="flex-1"></div>
+              @if (unreadCount() > 0) {
+                <button
+                  type="button"
+                  class="text-xs font-medium text-blue-500 hover:underline"
+                  (click)="markAllAsRead()"
+                >
+                  Marcar todo como leído
+                </button>
+              }
+            </div>
 
-        <!-- Zona derecha (notificaciones, perfil, etc.) -->
-        <div class="flex items-center gap-2"></div>
-    </header>
+            <div class="max-h-96 overflow-y-auto px-2 pb-2">
+              @for (n of notifications(); track n.id) {
+                <button
+                  type="button"
+                  class="flex w-full items-start gap-3 rounded-lg p-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                  (click)="markAsRead(n.id)"
+                >
+                  <div
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-500"
+                  >
+                    <mat-icon
+                      svgIcon="heroicons_outline:information-circle"
+                      class="!h-5 !w-5"
+                      aria-hidden="true"
+                    ></mat-icon>
+                  </div>
 
-    <!-- ================= CUERPO ================= -->
-    <div class="relative flex min-h-0 flex-1">
-        <!-- Fondo oscuro para móvil cuando el menú está abierto -->
-        @if (sidebarOpen()) {
-            <div
-                class="absolute inset-0 z-20 bg-black/40 lg:hidden"
-                (click)="closeSidebar()"
-            ></div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm" [class.font-semibold]="!n.read">{{ n.title }}</p>
+                    <p class="truncate text-xs opacity-70">{{ n.description }}</p>
+                    <p
+                      class="mt-0.5 text-xs"
+                      [class.text-blue-500]="!n.read"
+                      [class.opacity-60]="n.read"
+                    >
+                      {{ n.time }}
+                    </p>
+                  </div>
+
+                  @if (!n.read) {
+                    <span class="mt-4 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"></span>
+                  }
+                </button>
+              } @empty {
+                <div class="flex flex-col items-center justify-center px-4 py-8 text-center">
+                  <mat-icon
+                    svgIcon="heroicons_outline:bell-slash"
+                    class="!mb-2 !h-8 !w-8 opacity-40"
+                    aria-hidden="true"
+                  ></mat-icon>
+                  <p class="text-sm opacity-60">No tienes notificaciones</p>
+                </div>
+              }
+            </div>
+          </div>
         }
+      </div>
 
-        <!-- Menú lateral izquierdo -->
-        <aside
-            class="absolute inset-y-0 left-0 z-30 w-64 shrink-0 overflow-y-auto border-r border-black/10 bg-white transition-transform duration-200 dark:border-white/10 dark:bg-dark-900 lg:static"
-            [class.-translate-x-full]="!sidebarOpen()"
-            [class.lg:hidden]="!sidebarOpen()"
+      <!-- ================= PERFIL ================= -->
+      <div class="relative">
+        <button
+          type="button"
+          class="relative block h-10 w-10 rounded-full ring-2 ring-transparent transition-all hover:ring-black/10 dark:hover:ring-white/20"
+          aria-label="Cuenta"
+          [attr.aria-expanded]="userMenuOpen()"
+          (click)="toggleUserMenu()"
         >
-            <!-- Aquí va el menú: <app-sidebar /> -->
-            <div class="p-4 text-sm opacity-50">Menú lateral</div>
-        </aside>
+          @if (user().avatar) {
+            <img
+              [src]="user().avatar"
+              [alt]="user().name"
+              class="h-10 w-10 rounded-full object-cover"
+            />
+          } @else {
+            <span
+              class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white"
+            >
+              {{ initials() }}
+            </span>
+          }
 
-        <!-- Contenido de cada vista -->
-        <main class="min-w-0 flex-1 overflow-y-auto">
-            <router-outlet />
-        </main>
-    </div>
+          <span
+            class="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-gray-200 dark:border-dark-900 dark:bg-dark-700"
+          >
+            <mat-icon
+              svgIcon="heroicons_solid:chevron-down"
+              class="!h-2.5 !w-2.5"
+              aria-hidden="true"
+            ></mat-icon>
+          </span>
+        </button>
 
-    <!-- ================= BARRA INFERIOR ================= -->
-    <footer
-        class="flex h-10 shrink-0 items-center justify-between border-t border-black/10 px-4 text-xs opacity-70 dark:border-white/10"
+        @if (userMenuOpen()) {
+          <div
+            class="absolute right-0 top-12 w-80 rounded-xl border border-black/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-dark-800"
+          >
+            <!-- Tarjeta del usuario -->
+            <div class="rounded-xl p-1 shadow-md dark:bg-dark-700/50">
+              <a
+                routerLink="/profile"
+                (click)="closeMenus()"
+                class="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                @if (user().avatar) {
+                  <img
+                    [src]="user().avatar"
+                    [alt]="user().name"
+                    class="h-10 w-10 rounded-full object-cover"
+                  />
+                } @else {
+                  <span
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white"
+                  >
+                    {{ initials() }}
+                  </span>
+                }
+
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-semibold">{{ user().name }}</p>
+                  <p class="truncate text-xs opacity-60">{{ user().email }}</p>
+                </div>
+
+                <mat-icon
+                  svgIcon="heroicons_outline:chevron-right"
+                  class="!h-5 !w-5 shrink-0 opacity-50"
+                  aria-hidden="true"
+                ></mat-icon>
+              </a>
+            </div>
+
+            <!-- Opciones -->
+            <nav class="mt-3 flex flex-col">
+              @for (link of menuLinks; track link.route) {
+                <a
+                  [routerLink]="link.route"
+                  (click)="closeMenus()"
+                  class="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <span
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 dark:bg-white/10"
+                  >
+                    <mat-icon [svgIcon]="link.icon" class="!h-5 !w-5" aria-hidden="true"></mat-icon>
+                  </span>
+                  <span class="flex-1 text-sm font-medium">{{ link.label }}</span>
+                  <mat-icon
+                    svgIcon="heroicons_outline:chevron-right"
+                    class="!h-5 !w-5 opacity-50"
+                    aria-hidden="true"
+                  ></mat-icon>
+                </a>
+              }
+
+              <!-- @if (passkeySupported()) {
+  <button
+    type="button"
+    (click)="togglePasskey()"
+    [disabled]="passkeyBusy()"
+    class="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white/10"
+  >
+    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 dark:bg-white/10">
+      <mat-icon
+        svgIcon="heroicons_outline:finger-print"
+        class="!h-5 !w-5"
+      ></mat-icon>
+    </span>
+
+    <span class="flex-1 text-sm font-medium">
+      {{ passkeyEnabled() ? 'Desactivar huella' : 'Activar huella' }}
+    </span>
+
+    <span
+      class="rounded-full px-2 py-0.5 text-xs font-medium"
+      [class]="passkeyEnabled()
+        ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300'
+        : 'bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-gray-400'"
     >
-        <span>© {{ currentYear }} VIGIX</span>
-        <span></span>
-    </footer>
+      {{ passkeyEnabled() ? 'Activada' : 'Desactivada' }}
+    </span>
+  </button>
+
+  @if (passkeyMessage(); as msg) {
+    <p
+      class="px-4 pb-2 text-xs"
+      [class]="msg.type === 'ok'
+        ? 'text-primary-700 dark:text-primary-300'
+        : 'text-danger-600 dark:text-danger-400'"
+    >
+      {{ msg.text }}
+    </p>
+  }
+} -->
+
+              <button
+                type="button"
+                (click)="signOut()"
+                [disabled]="isSigningOut()"
+                class="flex items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-red-400"
+              >
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 dark:bg-white/10"
+                >
+                  <mat-icon
+                    svgIcon="heroicons_outline:arrow-right-on-rectangle"
+                    class="!h-5 !w-5"
+                    aria-hidden="true"
+                  ></mat-icon>
+                </span>
+                <span class="flex-1 text-sm font-medium">
+                  {{ isSigningOut() ? 'Cerrando sesión...' : 'Cerrar sesión' }}
+                </span>
+              </button>
+            </nav>
+          </div>
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= CUERPO ================= -->
+  <div class="relative flex min-h-0 flex-1">
+    @if (sidebarOpen()) {
+      <div class="absolute inset-0 z-20 bg-black/40 lg:hidden" (click)="closeSidebar()"></div>
+    }
+
+    <aside
+      class="absolute inset-y-0 left-0 z-30 w-64 shrink-0 overflow-y-auto border-r border-black/10 bg-white transition-transform duration-200 dark:border-white/10 dark:bg-dark-900 lg:static"
+      [class.-translate-x-full]="!sidebarOpen()"
+      [class.lg:hidden]="!sidebarOpen()"
+    >
+      <!-- <app-sidebar /> -->
+      <div class="p-4 text-sm opacity-50">Menú lateral</div>
+    </aside>
+
+    <main class="min-w-0 flex-1 overflow-y-auto">
+      <router-outlet />
+    </main>
+  </div>
+
+  <!-- ================= BARRA INFERIOR ================= -->
+  <footer
+    class="flex h-12 shrink-0 items-center justify-between border-t border-black/10 px-4 dark:border-white/10"
+  >
+    <span class="text-xs opacity-60">© {{ currentYear }} {{ appName }}</span>
+
+    <img
+      [src]="assets.logos.bottom"
+      [alt]="appName"
+      class="h-8 w-auto max-w-32 object-contain opacity-80"
+      draggable="false"
+    />
+  </footer>
 </div>

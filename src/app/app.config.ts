@@ -7,11 +7,12 @@ import {
 
 import { provideRouter } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 
 import { appRoutes } from './app.routes';
 import { APP_CONFIG_SERVICE } from './core/auth/services/config/config.constants';
 import { IconsService } from './core/auth/services/icons/icons.service';
+import { authInterceptor } from './core/auth/interceptors/auth.interceptor';
 
 
 export const appConfig: ApplicationConfig = {
@@ -26,6 +27,8 @@ export const appConfig: ApplicationConfig = {
 
         // Registra los sets de heroicons al arrancar la app
         provideEnvironmentInitializer(() => inject(IconsService)),
+
+        provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
 
         {
             provide: APP_CONFIG_SERVICE,

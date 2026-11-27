@@ -156,11 +156,18 @@ export class UserService {
     }
 
     this._meInFlight$ = this._httpClient
-      .get(`${this.apiUrl}dash/me`, {
+      .get<any>(`${this.apiUrl}dash/me`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .pipe(
-        tap((resp: any) => this._user.next(resp.user)),
+        tap((resp) => {
+          const data = resp.data;
+          this._user.next({
+            ...data.user,
+            permissions: data.permissions ?? [],
+            sub_permissions: data.subpermissions ?? [],
+          });
+        }),
         finalize(() => (this._meInFlight$ = null)),
         shareReplay(1),
       );
