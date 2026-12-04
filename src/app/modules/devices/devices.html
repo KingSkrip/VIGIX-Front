@@ -1,0 +1,805 @@
+<section class="min-h-dvh w-full bg-card p-4 text-black dark:text-white sm:p-6 lg:p-8">
+  <div class="mx-auto max-w-screen-2xl space-y-6">
+    <!-- ============ MÓVIL: BARRAS DE SELECCIÓN ============ -->
+    @if (selectionMode()) {
+      <div
+        class="fixed inset-x-0 top-0 z-40 flex items-center gap-2 bg-accent-500 px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white dark:bg-primary-500 lg:hidden"
+      >
+        <button
+          type="button"
+          (click)="clearSelection()"
+          class="p-2"
+          aria-label="Cancelar selección"
+        >
+          <mat-icon svgIcon="heroicons_outline:x-mark" class="!h-5 !w-5"></mat-icon>
+        </button>
+        <span class="flex-1 text-sm font-semibold">{{ selectedIds().size }} seleccionados</span>
+        <button type="button" (click)="toggleSelectAll()" class="px-3 py-2 text-sm font-semibold">
+          {{ allSelected() ? 'Ninguno' : 'Todos' }}
+        </button>
+      </div>
+
+      <div
+        class="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-dark-400 dark:bg-dark-700 lg:hidden"
+      >
+        @if (toApprove().length) {
+          <button
+            type="button"
+            (click)="askBulk('approve')"
+            class="h-12 flex-1 rounded-xl bg-success-500 text-sm font-semibold text-white"
+          >
+            Aprobar ({{ toApprove().length }})
+          </button>
+        }
+        @if (toReject().length) {
+          <button
+            type="button"
+            (click)="askBulk('reject')"
+            class="h-12 flex-1 rounded-xl bg-danger-500 text-sm font-semibold text-white"
+          >
+            Rechazar ({{ toReject().length }})
+          </button>
+        }
+        @if (toRevoke().length) {
+          <button
+            type="button"
+            (click)="askBulk('revoke')"
+            class="h-12 flex-1 rounded-xl border border-danger-500 bg-transparent text-sm font-semibold text-danger-600 dark:text-danger-400"
+          >
+            Revocar ({{ toRevoke().length }})
+          </button>
+        }
+      </div>
+    }
+
+    <!-- ============ CONFIRMACIÓN (aprobar por swipe / lote) ============ -->
+    @if (confirm(); as c) {
+      <user-confirm-modal
+        [title]="c.title"
+        [message]="c.message"
+        [confirmText]="c.confirmText"
+        [variant]="c.variant"
+        [busy]="confirmBusy()"
+        (confirmed)="onConfirmed()"
+        (cancelled)="cancelConfirm()"
+      />
+    }
+
+    <!-- ============ ENCABEZADO ============ -->
+    <header
+      class="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-4"
+    >
+      <div>
+        <h1
+          class="font-display text-lg md:text-3xl font-semibold tracking-tight text-black dark:text-white"
+        >
+          Dispositivos
+        </h1>
+        <p class="mt-1 hidden max-w-xl text-black dark:text-white md:block">
+          Aprueba, rechaza o revoca los equipos desde los que tu personal inicia sesión.
+        </p>
+      </div>
+
+      <div class="flex w-full items-center gap-2 md:w-auto">
+        <!-- Buscador (solo móvil) -->
+        <div class="relative min-w-0 flex-1 md:hidden">
+          <mat-icon
+            svgIcon="heroicons_outline:magnifying-glass"
+            class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 text-gray-400"
+            aria-hidden="true"
+          ></mat-icon>
+          <input
+            type="search"
+            [(ngModel)]="search"
+            (ngModelChange)="onSearch()"
+            placeholder="Buscar dispositivo o usuario"
+            class="h-11 w-full rounded-full border border-gray-200 bg-white pl-9 pr-3 text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:bg-dark-700 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+          />
+        </div>
+
+        <button
+          type="button"
+          (click)="reload()"
+          [disabled]="loading()"
+          aria-label="Actualizar"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-500 text-white shadow-sm hover:bg-accent-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:bg-primary-500 dark:hover:bg-primary-600 dark:focus-visible:outline-primary-500 md:h-auto md:w-auto md:gap-2 md:rounded-lg md:px-4 md:py-2"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:arrow-path"
+            class="!h-4 !w-4"
+            [class.animate-spin]="loading()"
+            aria-hidden="true"
+          ></mat-icon>
+          <p class="hidden md:block">Actualizar</p>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============ TABS NATIVOS MÓVIL ============ -->
+    <nav
+      class="flex w-full items-center gap-1 overflow-x-auto rounded-3xl bg-default p-1 [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden"
+      aria-label="Filtrar por estado"
+    >
+      @for (t of visibleTabs(); track t.key) {
+        <button
+          type="button"
+          (click)="setTab(t.key)"
+          [attr.aria-label]="t.label"
+          [attr.aria-pressed]="activeTab() === t.key"
+          class="group inline-flex h-8 shrink-0 items-center justify-center overflow-hidden whitespace-nowrap rounded-3xl text-xs transition-[padding,background-color,color,box-shadow] duration-300 ease-out select-none active:scale-95"
+          [class]="
+            activeTab() === t.key
+              ? 'bg-card px-3 text-accent-500 shadow-sm dark:text-white'
+              : 'px-2.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
+          "
+        >
+          <mat-icon
+            [svgIcon]="t.icon"
+            class="!h-6 !w-6 shrink-0 transition-transform duration-300 ease-out"
+            [class.scale-105]="activeTab() === t.key"
+            aria-hidden="true"
+          ></mat-icon>
+
+          <!-- Nombre animado con max-width + opacidad sin truncar -->
+          <span
+            class="overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-out"
+            [class]="
+              activeTab() === t.key ? 'ml-1.5 max-w-28 opacity-100' : 'ml-0 max-w-0 opacity-0'
+            "
+          >
+            {{ t.label }}
+          </span>
+
+          @let totalTab = count(t.key);
+          @if (totalTab !== null && totalTab > 0) {
+            <span
+              class="ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums transition-colors duration-200"
+              [class]="
+                activeTab() === t.key
+                  ? 'bg-accent-500/15 text-accent-600 dark:bg-primary-500/25 dark:text-primary-300'
+                  : 'bg-black/5 text-gray-500 dark:bg-white/10 dark:text-gray-400'
+              "
+            >
+              {{ totalTab }}
+            </span>
+          }
+        </button>
+      }
+    </nav>
+
+    <!-- ============ PESTAÑAS + BÚSQUEDA (PC / tablet) ============ -->
+    <div class="hidden flex-col gap-3 md:flex lg:flex-row lg:items-center lg:justify-between">
+      <nav
+        class="overflow-x-auto sm:mx-0 bg-default rounded-xl border border-gray-200 p-3 dark:border-dark-400"
+        aria-label="Filtrar por estado"
+      >
+        <div
+          class="inline-flex min-w-max rounded-lg border border-gray-200 p-0.5 text-sm dark:border-dark-400 bg-card"
+        >
+          @for (t of tabs; track t.key) {
+            <button
+              type="button"
+              (click)="setTab(t.key)"
+              class="inline-flex items-center gap-2 rounded-md px-3 py-1.5 font-medium transition"
+              [class]="
+                activeTab() === t.key
+                  ? 'bg-accent-500 text-white dark:bg-primary-500'
+                  : 'text-black hover:text-black dark:text-white dark:hover:text-white'
+              "
+            >
+              {{ t.label }}
+              @if (count(t.key) !== null) {
+                <span
+                  class="rounded-full px-1.5 text-xs tabular-nums"
+                  [class]="activeTab() === t.key ? 'bg-white/20' : 'bg-gray-100 dark:bg-dark-500'"
+                >
+                  {{ count(t.key) }}
+                </span>
+              }
+            </button>
+          }
+        </div>
+      </nav>
+
+      <div
+        class="w-full bg-default rounded-xl border border-gray-200 p-3 dark:border-dark-400 lg:max-w-sm"
+      >
+        <div class="relative w-full">
+          <mat-icon
+            svgIcon="heroicons_outline:magnifying-glass"
+            class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 text-gray-400"
+            aria-hidden="true"
+          ></mat-icon>
+
+          <input
+            type="search"
+            [(ngModel)]="search"
+            (ngModelChange)="onSearch()"
+            placeholder="Buscar dispositivo, modelo, IP o usuario..."
+            class="w-full rounded-xl border border-gray-200 bg-card py-2.5 pl-10 pr-4 text-sm text-black shadow-sm transition-all placeholder:text-gray-400 hover:border-gray-300 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:bg-card dark:text-white dark:placeholder:text-gray-500 dark:hover:border-dark-300 dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ ERROR ============ -->
+    @if (error()) {
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-500/30 bg-danger-500/10 px-4 py-3 text-sm text-danger-600 dark:text-danger-400"
+      >
+        <span>{{ error() }}</span>
+        <button type="button" (click)="loadList()" class="font-semibold underline">
+          Reintentar
+        </button>
+      </div>
+    }
+
+    <!-- ============ LISTADO ============ -->
+    <article
+      class="overflow-hidden rounded-xl border border-gray-200 bg-default dark:border-dark-400"
+    >
+      @if (loading() && devices().length === 0) {
+        <div class="divide-y divide-gray-100 dark:divide-dark-400">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <div class="flex animate-pulse items-center gap-4 p-4 sm:px-5">
+              <div class="h-10 w-10 shrink-0 rounded-lg bg-gray-200 dark:bg-dark-500"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-3 w-1/3 rounded bg-gray-200 dark:bg-dark-500"></div>
+                <div class="h-3 w-1/2 rounded bg-gray-100 dark:bg-dark-600"></div>
+              </div>
+              <div class="hidden h-8 w-40 rounded-lg bg-gray-100 dark:bg-dark-600 sm:block"></div>
+            </div>
+          }
+        </div>
+      } @else if (!loading() && devices().length === 0 && !error()) {
+        <div class="flex flex-col items-center justify-center px-6 py-16 text-center">
+          <span
+            class="flex h-14 w-14 items-center justify-center rounded-full bg-accent-500/10 text-accent-700 dark:bg-primary-500/10 dark:text-primary-400"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:device-phone-mobile"
+              class="!h-7 !w-7"
+              aria-hidden="true"
+            ></mat-icon>
+          </span>
+          <h3 class="mt-4 text-base font-semibold text-black dark:text-white">
+            {{ activeTab() === 'pending' ? 'Todo al día' : 'Sin dispositivos' }}
+          </h3>
+          <p class="mt-1 max-w-sm text-sm text-gray-500 dark:text-gray-300">
+            {{
+              activeTab() === 'pending'
+                ? 'No hay solicitudes pendientes de aprobación.'
+                : 'No hay dispositivos que coincidan con este filtro.'
+            }}
+          </p>
+        </div>
+      } @else {
+        <div
+          class="transition-opacity"
+          [class.opacity-50]="loading() || bulkBusy()"
+          [class.pointer-events-none]="loading() || bulkBusy()"
+        >
+          <!-- Tabla (lg en adelante) -->
+          <div class="hidden overflow-x-auto lg:block">
+            <table class="w-full min-w-[56rem] text-left text-sm">
+              <thead
+                class="border-b border-gray-200 bg-card text-xs text-black dark:text-white dark:border-dark-400"
+              >
+                <tr>
+                  <th class="px-5 py-2.5 font-medium">Dispositivo</th>
+                  <th class="px-5 py-2.5 font-medium">Usuario</th>
+                  <th class="px-5 py-2.5 font-medium">IP</th>
+                  <th class="px-5 py-2.5 font-medium">Estado</th>
+                  <th class="px-5 py-2.5 font-medium">Última actividad</th>
+                  <th class="px-5 py-2.5 text-right font-medium">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 dark:divide-dark-400">
+                @for (d of devices(); track d.id) {
+                  <tr
+                    class="cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-600"
+                    (click)="openDetail(d)"
+                  >
+                    <td class="px-5 py-3">
+                      <div class="flex items-center gap-3">
+                        <span
+                          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-500/50 text-xs font-semibold uppercase text-black dark:bg-primary-500/50 dark:text-white"
+                        >
+                          @if (d.device_type === 'desktop') {
+                            <mat-icon
+                              svgIcon="heroicons_outline:computer-desktop"
+                              class="!h-5 !w-5"
+                              aria-hidden="true"
+                            ></mat-icon>
+                          } @else {
+                            <mat-icon
+                              svgIcon="heroicons_outline:device-phone-mobile"
+                              class="!h-5 !w-5"
+                              aria-hidden="true"
+                            ></mat-icon>
+                          }
+                        </span>
+                        <div class="min-w-0">
+                          <p class="truncate font-medium text-black dark:text-white">
+                            {{ deviceTitle(d) }}
+                          </p>
+                          <p class="truncate text-xs text-gray-500 dark:text-gray-300">
+                            {{ d.operating_system }} {{ d.os_version }}
+                            @if (d.browser) {
+                              · {{ d.browser }} {{ d.browser_version }}
+                            }
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-5 py-3">
+                      <p class="flex items-center gap-1.5 font-medium">
+                        {{ d.owner.name }}
+                        @if (!d.owner.is_active) {
+                          <span
+                            class="rounded bg-gray-200 px-1.5 text-[10px] font-medium text-gray-600 dark:bg-dark-500 dark:text-gray-300"
+                          >
+                            Inactivo
+                          </span>
+                        }
+                      </p>
+                      <p class="text-xs text-gray-500 dark:text-gray-300">
+                        {{ d.owner.email }}
+                      </p>
+                    </td>
+                    <td class="px-5 py-3 font-mono text-xs text-black dark:text-white">
+                      {{ d.last_ip || '—' }}
+                    </td>
+                    <td class="px-5 py-3">
+                      <span
+                        class="rounded-full px-2 py-0.5 text-xs font-medium"
+                        [class]="statusClass(d.status)"
+                      >
+                        {{ statusLabel(d.status) }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-xs text-black dark:text-white">
+                      {{ d.last_seen_at ?? d.created_at | date: 'dd/MM/yyyy HH:mm' }}
+                    </td>
+                    <td class="px-5 py-3" (click)="$event.stopPropagation()">
+                      <div class="flex justify-end gap-1.5">
+                        @if (busyId() === d.id) {
+                          <mat-icon
+                            svgIcon="heroicons_outline:arrow-path"
+                            class="!h-5 !w-5 animate-spin text-accent-500 dark:text-primary-500"
+                            aria-hidden="true"
+                          ></mat-icon>
+                        } @else {
+                          @if (d.status !== 'approved') {
+                            <button
+                              type="button"
+                              (click)="approve(d)"
+                              [disabled]="busyId() !== null"
+                              class="rounded-lg bg-accent-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-600 disabled:opacity-40 dark:bg-primary-500 dark:hover:bg-primary-600"
+                            >
+                              {{ d.status === 'pending' ? 'Aprobar' : 'Re-aprobar' }}
+                            </button>
+                          }
+                          @if (d.status === 'pending') {
+                            <button
+                              type="button"
+                              (click)="askReason(d, 'reject')"
+                              [disabled]="busyId() !== null"
+                              class="rounded-lg border border-danger-500/30 px-3 py-1.5 text-xs font-semibold text-danger-600 hover:bg-danger-500/10 disabled:opacity-40 dark:text-danger-400"
+                            >
+                              Rechazar
+                            </button>
+                          }
+                          @if (d.status === 'approved') {
+                            <button
+                              type="button"
+                              (click)="askReason(d, 'revoke')"
+                              [disabled]="busyId() !== null"
+                              class="rounded-lg border border-danger-500/30 px-3 py-1.5 text-xs font-semibold text-danger-600 hover:bg-danger-500/10 disabled:opacity-40 dark:text-danger-400"
+                            >
+                              Revocar
+                            </button>
+                          }
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- ============================================================
+               LISTA (móvil / tablet) — estilo app nativa
+               ============================================================ -->
+          <div
+            class="lg:hidden"
+            (touchstart)="onPullStart($event)"
+            (touchmove)="onPullMove($event)"
+            (touchend)="onPullEnd()"
+          >
+            <!-- Indicador pull-to-refresh -->
+            <div
+              class="flex items-center justify-center overflow-hidden text-xs text-black transition-[height] dark:text-white"
+              [style.height.px]="refreshing() ? 40 : pull()"
+            >
+              {{
+                refreshing()
+                  ? 'Actualizando…'
+                  : pull() >= 60
+                    ? 'Suelta para actualizar'
+                    : 'Desliza para actualizar'
+              }}
+            </div>
+
+            <ul role="list">
+              @for (d of devices(); track d.id) {
+                <li
+                  class="relative overflow-hidden border-b border-gray-100 last:border-0 dark:border-dark-400"
+                >
+                  <!-- Fondo del swipe (solo existe mientras deslizas ESTA fila) -->
+                  @if (swipeId() === d.id) {
+                    <div
+                      class="absolute inset-0 flex items-center px-5 text-sm font-semibold text-white"
+                      [class]="
+                        swipeX() > 0 ? 'justify-start bg-success-500' : 'justify-end bg-danger-500'
+                      "
+                    >
+                      {{ swipeX() > 0 ? rightLabel(d) : leftLabel(d) }}
+                    </div>
+                  }
+
+                  <!-- Fila (esta es la que se desplaza) -->
+                  <div
+                    class="relative flex touch-pan-y select-none items-stretch"
+                    [class]="isSelected(d) ? 'bg-card' : 'bg-default'"
+                    [class.transition-transform]="swipeId() !== d.id"
+                    [style.transform]="swipeId() === d.id ? 'translateX(' + swipeX() + 'px)' : null"
+                    (pointerdown)="onPressStart(d, $event)"
+                    (pointermove)="onPressMove($event)"
+                    (pointerup)="onPressEnd()"
+                    (pointercancel)="onPressEnd()"
+                    (contextmenu)="$event.preventDefault()"
+                  >
+                    <!-- Área principal: abre detalle (o selecciona si ya hay selección) -->
+                    <button
+                      type="button"
+                      (click)="onRowClick(d)"
+                      class="flex min-h-[76px] min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-gray-100 dark:active:bg-dark-600 [-webkit-tap-highlight-color:transparent]"
+                      [attr.aria-label]="'Ver detalle de ' + deviceTitle(d)"
+                    >
+                      <!-- Icono (se vuelve palomita en modo selección) -->
+                      <span class="relative shrink-0">
+                        @if (isSelected(d)) {
+                          <span
+                            class="flex h-11 w-11 items-center justify-center rounded-full bg-accent-500 text-white dark:bg-primary-500"
+                          >
+                            <mat-icon
+                              svgIcon="heroicons_outline:check"
+                              class="!h-5 !w-5"
+                            ></mat-icon>
+                          </span>
+                        } @else {
+                          <span
+                            class="flex h-11 w-11 items-center justify-center rounded-full bg-accent-500/40 text-black dark:bg-primary-500/15 dark:text-white"
+                          >
+                            @if (d.device_type === 'desktop') {
+                              <mat-icon
+                                svgIcon="heroicons_outline:computer-desktop"
+                                class="!h-5 !w-5"
+                                aria-hidden="true"
+                              ></mat-icon>
+                            } @else {
+                              <mat-icon
+                                svgIcon="heroicons_outline:device-phone-mobile"
+                                class="!h-5 !w-5"
+                                aria-hidden="true"
+                              ></mat-icon>
+                            }
+                          </span>
+                          <span
+                            class="absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white dark:ring-dark-700"
+                            [class]="statusDot(d.status)"
+                            aria-hidden="true"
+                          ></span>
+                        }
+                      </span>
+
+                      <!-- Texto -->
+                      <span class="min-w-0 flex-1">
+                        <span class="flex items-center justify-between gap-3">
+                          <span
+                            class="min-w-0 truncate text-sm font-medium leading-5 text-black dark:text-white"
+                          >
+                            {{ deviceTitle(d) }}
+                          </span>
+
+                          <span class="shrink-0 text-xs text-gray-500 dark:text-gray-300">
+                            {{ d.last_seen_at ?? d.created_at | date: 'dd/MM/yy HH:mm' }}
+                          </span>
+                        </span>
+
+                        <span
+                          class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-300"
+                        >
+                          {{ d.owner.name }}
+                          @if (!d.owner.is_active) {
+                            <span class="text-gray-500 dark:text-gray-300">(inactivo)</span>
+                          }
+                        </span>
+                      </span>
+                    </button>
+
+                    <!-- Botón ⋮ (se oculta en modo selección) -->
+                    @if (!selectionMode()) {
+                      <button
+                        type="button"
+                        (click)="openActions(d)"
+                        class="flex w-12 shrink-0 items-center justify-center text-black active:bg-gray-100 dark:text-white dark:active:bg-dark-600 [-webkit-tap-highlight-color:transparent]"
+                        [attr.aria-label]="'Acciones para ' + deviceTitle(d)"
+                        aria-haspopup="dialog"
+                      >
+                        @if (busyId() === d.id) {
+                          <mat-icon
+                            svgIcon="heroicons_outline:arrow-path"
+                            class="!h-5 !w-5 animate-spin text-accent-500 dark:text-primary-500"
+                            aria-hidden="true"
+                          ></mat-icon>
+                        } @else {
+                          <mat-icon
+                            svgIcon="heroicons_outline:ellipsis-vertical"
+                            class="!h-5 !w-5"
+                            aria-hidden="true"
+                          ></mat-icon>
+                        }
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+
+            <!-- Sentinel del scroll infinito -->
+            @if (page() < lastPage()) {
+              <div #sentinel class="py-4 text-center text-xs text-gray-400">
+                {{ loadingMore() ? 'Cargando…' : '' }}
+              </div>
+            }
+
+            <!-- Espacio para que la barra inferior de selección no tape la última fila -->
+            @if (selectionMode()) {
+              <div class="h-20"></div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Paginación (solo PC) -->
+      @if (total() > 0) {
+        <footer
+          class="hidden flex-col items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm dark:border-dark-400 sm:flex-row sm:px-5 lg:flex"
+        >
+          <p class="text-gray-500 dark:text-gray-300">
+            Página <span class="font-medium text-black dark:text-white">{{ page() }}</span> de
+            {{ lastPage() }} · {{ total() }} dispositivos
+          </p>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              (click)="goTo(1)"
+              [disabled]="page() === 1 || loading()"
+              class="rounded-lg px-2.5 py-1.5 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-gray-300 dark:hover:bg-dark-500"
+            >
+              «
+            </button>
+            <button
+              type="button"
+              (click)="goTo(page() - 1)"
+              [disabled]="page() === 1 || loading()"
+              class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+            >
+              Anterior
+            </button>
+            <span
+              class="min-w-[2.5rem] rounded-lg bg-accent-500 px-3 py-1.5 text-center font-semibold tabular-nums text-white dark:bg-primary-500"
+              >{{ page() }}</span
+            >
+            <button
+              type="button"
+              (click)="goTo(page() + 1)"
+              [disabled]="page() === lastPage() || loading()"
+              class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+            >
+              Siguiente
+            </button>
+            <button
+              type="button"
+              (click)="goTo(lastPage())"
+              [disabled]="page() === lastPage() || loading()"
+              class="rounded-lg px-2.5 py-1.5 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-gray-300 dark:hover:bg-dark-500"
+            >
+              »
+            </button>
+          </div>
+        </footer>
+      }
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================
+     BOTTOM SHEET de acciones (móvil)
+     ============================================================ -->
+@if (sheetDevice(); as sd) {
+  <div
+    class="fixed inset-0 z-50 lg:hidden"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'Acciones para ' + deviceTitle(sd)"
+  >
+    <!-- Backdrop -->
+    <div class="sheet-backdrop absolute inset-0 bg-black/40" (click)="closeActions()"></div>
+
+    <!-- Panel -->
+    <div
+      class="sheet-panel absolute inset-x-0 bottom-0 rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-xl bg-default"
+    >
+      <!-- Handle (solo móvil) -->
+      <div class="flex justify-center pt-2.5 sm:hidden">
+        <span class="h-1 w-9 rounded-full bg-accent-500 dark:bg-primary-500"></span>
+      </div>
+
+      <!-- Encabezado con contexto -->
+      <div
+        class="flex items-center gap-3 border-b border-gray-100 px-5 pb-3 pt-2 dark:border-dark-400"
+      >
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500/10 text-accent-700 dark:bg-primary-500/15 dark:text-primary-400"
+        >
+          @if (sd.device_type === 'desktop') {
+            <mat-icon
+              svgIcon="heroicons_outline:computer-desktop"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+          } @else {
+            <mat-icon
+              svgIcon="heroicons_outline:device-phone-mobile"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+          }
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">
+            {{ deviceTitle(sd) }}
+          </p>
+          <p class="truncate text-xs text-black dark:text-white">{{ sd.owner.name }}</p>
+        </div>
+        <span
+          class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+          [class]="statusClass(sd.status)"
+          >{{ statusLabel(sd.status) }}</span
+        >
+      </div>
+
+      <!-- Acciones -->
+      <div class="py-1">
+        <button
+          type="button"
+          (click)="closeActions(); openDetail(sd)"
+          class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] text-gray-900 active:bg-gray-100 dark:text-white dark:active:bg-dark-600"
+        >
+          <mat-icon svgIcon="heroicons_outline:eye" class="!h-5 !w-5" aria-hidden="true"></mat-icon>
+          Ver detalle
+        </button>
+
+        <button
+          type="button"
+          (click)="closeActions(); toggleSelect(sd)"
+          class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] text-gray-900 active:bg-gray-100 dark:text-white dark:active:bg-dark-600"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:check-circle"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+          Seleccionar
+        </button>
+
+        @if (sd.status !== 'approved') {
+          <button
+            type="button"
+            [disabled]="busyId() === sd.id"
+            (click)="closeActions(); approve(sd)"
+            class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] font-medium text-success-700 active:bg-gray-100 disabled:opacity-40 dark:text-success-400 dark:active:bg-dark-600"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:shield-check"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+            {{ sd.status === 'pending' ? 'Aprobar dispositivo' : 'Re-aprobar dispositivo' }}
+          </button>
+        }
+
+        @if (sd.status === 'pending') {
+          <button
+            type="button"
+            (click)="closeActions(); askReason(sd, 'reject')"
+            class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] font-medium text-danger-600 active:bg-gray-100 dark:text-danger-400 dark:active:bg-dark-600"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:x-circle"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+            Rechazar dispositivo
+          </button>
+        }
+
+        @if (sd.status === 'approved') {
+          <button
+            type="button"
+            (click)="closeActions(); askReason(sd, 'revoke')"
+            class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] font-medium text-danger-600 active:bg-gray-100 dark:text-danger-400 dark:active:bg-dark-600"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:no-symbol"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+            Revocar acceso
+          </button>
+        }
+      </div>
+
+      <!-- Cancelar -->
+      <div class="px-4 pt-1">
+        <button
+          type="button"
+          (click)="closeActions()"
+          class="h-12 w-full rounded-xl bg-gray-100 text-[15px] font-semibold text-gray-700 active:bg-gray-200 dark:bg-dark-600 dark:text-gray-200 dark:active:bg-dark-500"
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ============ DRAWER DETALLE ============ -->
+@if (detailDevice(); as dev) {
+  <device-detail-modal
+    [device]="dev"
+    (closed)="closeDetail()"
+    (approved)="onDetailApproved($event)"
+    (reasonRequested)="askReason($event.device, $event.action)"
+    (loadFailed)="showToast($event)"
+  />
+}
+
+<!-- ============ MODAL MOTIVO (rechazar / revocar; uno o varios) ============ -->
+@if (reasonModal(); as m) {
+  <device-revoke-modal
+    [devices]="m.devices"
+    [action]="m.action"
+    (closed)="reasonModal.set(null)"
+    (completed)="onReasonCompleted($event)"
+  />
+}
+
+<!-- ============ TOAST ============ -->
+@if (toast()) {
+  <div
+    class="fixed inset-x-4 z-[70] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
+    [class]="selectionMode() ? 'bottom-24 lg:bottom-4' : 'bottom-4'"
+  >
+    <div
+      class="flex items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-white dark:text-black"
+    >
+      <span class="h-2 w-2 rounded-full bg-accent-400 dark:bg-primary-500"></span>
+      {{ toast() }}
+    </div>
+  </div>
+}

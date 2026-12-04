@@ -1,0 +1,17 @@
+:host {
+  display: contents;
+}
+
+.sheet-up {
+  animation: sheet-up 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}

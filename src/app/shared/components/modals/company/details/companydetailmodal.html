@@ -1,0 +1,378 @@
+<!-- ============ DRAWER DETALLE EMPRESA (bottom sheet en móvil, lateral en lg) ============ -->
+<div
+  class="fixed inset-0 z-50"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'Detalle de ' + company().name"
+>
+  <div class="sheet-backdrop absolute inset-0 bg-black/40" (click)="close()"></div>
+
+  <div
+    class="sheet-panel absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-2xl bg-default shadow-xl lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-full lg:max-w-xl lg:rounded-none lg:rounded-l-2xl"
+  >
+    <!-- Handle (solo móvil) -->
+    <div class="flex justify-center pt-2.5 lg:hidden">
+      <span class="h-1 w-9 rounded-full bg-accent-500 dark:bg-primary-500"></span>
+    </div>
+
+    <!-- ============ ENCABEZADO ============ -->
+    <div
+      class="flex items-center gap-3 border-b border-gray-100 px-5 pb-3 pt-2 dark:border-dark-400 lg:pt-4"
+    >
+      @if (step() === 'move') {
+        <button
+          type="button"
+          (click)="backToDetail()"
+          [disabled]="moving()"
+          aria-label="Volver"
+          class="-ml-2 p-2 text-black active:bg-gray-100 disabled:opacity-40 dark:text-white dark:active:bg-dark-600"
+        >
+          <mat-icon svgIcon="heroicons_outline:arrow-left" class="!h-5 !w-5"></mat-icon>
+        </button>
+      } @else {
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500/10 text-accent-700 dark:bg-primary-500/15 dark:text-primary-400"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:building-office-2"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+        </span>
+      }
+
+      <div class="min-w-0 flex-1">
+        <h2 class="truncate text-base font-semibold text-black dark:text-white">
+          {{ step() === 'move' ? 'Mover usuarios' : company().name }}
+        </h2>
+        <p class="truncate text-xs text-gray-500 dark:text-gray-300">
+          {{
+            step() === 'move' ? 'Desde ' + company().name : company().tax_identifier || 'Sin RFC'
+          }}
+        </p>
+      </div>
+
+      @if (step() === 'detail') {
+        <span
+          class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+          [class]="
+            company().is_active
+              ? 'bg-success-500/15 text-success-700 dark:text-success-400'
+              : 'bg-gray-200 text-gray-600 dark:bg-dark-500 dark:text-gray-300'
+          "
+        >
+          {{ company().is_active ? 'Activa' : 'Inactiva' }}
+        </span>
+      }
+
+      <button
+        type="button"
+        (click)="close()"
+        [disabled]="moving()"
+        aria-label="Cerrar"
+        class="p-2 text-black active:bg-gray-100 disabled:opacity-40 dark:text-white dark:active:bg-dark-600"
+      >
+        <mat-icon svgIcon="heroicons_outline:x-mark" class="!h-5 !w-5"></mat-icon>
+      </button>
+    </div>
+
+    <!-- ============================================================
+         PASO 1: DETALLE + USUARIOS
+         ============================================================ -->
+    @if (step() === 'detail') {
+      <div class="flex-1 overflow-y-auto">
+        <!-- Datos generales -->
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm">
+          <div class="col-span-2">
+            <dt class="text-xs text-gray-500 dark:text-gray-300">Dirección</dt>
+            <dd class="mt-0.5 text-black dark:text-white">{{ company().address || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-gray-500 dark:text-gray-300">Zona horaria</dt>
+            <dd class="mt-0.5 text-black dark:text-white">{{ company().timezone }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-gray-500 dark:text-gray-300">Alta</dt>
+            <dd class="mt-0.5 text-black dark:text-white">
+              {{ company().created_at | date: 'dd/MM/yyyy' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-gray-500 dark:text-gray-300">Usuarios</dt>
+            <dd class="mt-0.5 tabular-nums text-black dark:text-white">
+              {{ company().users_count }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-gray-500 dark:text-gray-300">Alas</dt>
+            <dd class="mt-0.5 tabular-nums text-black dark:text-white">
+              {{ company().wings_count }}
+            </dd>
+          </div>
+        </dl>
+
+        <!-- Usuarios -->
+        <div class="border-t border-gray-100 dark:border-dark-400">
+          <div class="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+            <h3 class="text-sm font-semibold text-black dark:text-white">
+              Usuarios
+              <span class="ml-1 font-normal tabular-nums text-gray-500 dark:text-gray-300"
+                >({{ total() }})</span
+              >
+            </h3>
+            @if (users().length > 0) {
+              <button
+                type="button"
+                (click)="toggleAll()"
+                class="text-xs font-semibold text-accent-600 dark:text-primary-400"
+              >
+                {{ allSelected() ? 'Ninguno' : 'Todos' }}
+              </button>
+            }
+          </div>
+
+          <div class="px-5 pb-3">
+            <div class="relative">
+              <mat-icon
+                svgIcon="heroicons_outline:magnifying-glass"
+                class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 text-gray-400"
+                aria-hidden="true"
+              ></mat-icon>
+              <input
+                type="search"
+                [ngModel]="search()"
+                (ngModelChange)="onSearchChange($event)"
+                placeholder="Buscar usuario"
+                class="h-11 w-full rounded-xl border border-gray-200 bg-card pl-10 pr-3 text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+              />
+            </div>
+          </div>
+
+          @if (usersError()) {
+            <div
+              class="mx-5 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-500/30 bg-danger-500/10 px-4 py-3 text-sm text-danger-600 dark:text-danger-400"
+            >
+              <span>{{ usersError() }}</span>
+              <button type="button" (click)="loadUsers(true)" class="font-semibold underline">
+                Reintentar
+              </button>
+            </div>
+          }
+
+          @if (usersLoading() && users().length === 0) {
+            <div class="divide-y divide-gray-100 dark:divide-dark-400">
+              @for (i of [1, 2, 3]; track i) {
+                <div class="flex animate-pulse items-center gap-3 px-5 py-3">
+                  <div class="h-10 w-10 shrink-0 rounded-full bg-gray-200 dark:bg-dark-500"></div>
+                  <div class="flex-1 space-y-2">
+                    <div class="h-3 w-1/3 rounded bg-gray-200 dark:bg-dark-500"></div>
+                    <div class="h-3 w-1/2 rounded bg-gray-100 dark:bg-dark-600"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else if (!usersLoading() && !usersError() && users().length === 0) {
+            <p class="px-5 pb-6 pt-2 text-center text-sm text-gray-500 dark:text-gray-300">
+              Esta empresa no tiene usuarios.
+            </p>
+          } @else {
+            <ul role="list" class="transition-opacity" [class.opacity-50]="usersLoading()">
+              @for (u of users(); track u.id) {
+                <li class="border-b border-gray-100 last:border-0 dark:border-dark-400">
+                  <button
+                    type="button"
+                    (click)="toggle(u.id)"
+                    [attr.aria-pressed]="isSelected(u.id)"
+                    class="flex min-h-[64px] w-full items-center gap-3 px-5 py-3 text-left active:bg-gray-100 dark:active:bg-dark-600 [-webkit-tap-highlight-color:transparent]"
+                    [class]="isSelected(u.id) ? 'bg-card' : ''"
+                  >
+                    @if (isSelected(u.id)) {
+                      <span
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500 text-white dark:bg-primary-500"
+                      >
+                        <mat-icon svgIcon="heroicons_outline:check" class="!h-5 !w-5"></mat-icon>
+                      </span>
+                    } @else {
+                      <span
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500/40 text-xs font-semibold uppercase text-black dark:bg-primary-500/15 dark:text-white"
+                      >
+                        {{ u.name.charAt(0) }}
+                      </span>
+                    }
+
+                    <span class="min-w-0 flex-1">
+                      <span
+                        class="flex items-center gap-1.5 text-sm font-medium leading-5 text-black dark:text-white"
+                      >
+                        <span class="truncate">{{ u.name }}</span>
+                        @if (!u.is_active) {
+                          <span
+                            class="shrink-0 rounded bg-gray-200 px-1.5 text-[10px] font-medium text-gray-600 dark:bg-dark-500 dark:text-gray-300"
+                          >
+                            Inactivo
+                          </span>
+                        }
+                      </span>
+                      <span class="block truncate text-xs text-gray-500 dark:text-gray-300">
+                        {{ u.email }}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+
+            @if (hasMore()) {
+              <div class="px-5 py-3">
+                <button
+                  type="button"
+                  (click)="loadMore()"
+                  [disabled]="usersLoading()"
+                  class="h-10 w-full rounded-xl border border-gray-200 text-sm font-semibold text-black active:bg-gray-100 disabled:opacity-40 dark:border-dark-400 dark:text-white dark:active:bg-dark-600"
+                >
+                  {{ usersLoading() ? 'Cargando…' : 'Cargar más' }}
+                </button>
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      <!-- Barra de acción: aparece al seleccionar usuarios -->
+      @if (selectedCount() > 0) {
+        <div
+          class="flex items-center gap-2 border-t border-gray-100 bg-default px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-dark-400"
+        >
+          <button
+            type="button"
+            (click)="clearSelection()"
+            aria-label="Cancelar selección"
+            class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-700 active:bg-gray-200 dark:bg-dark-600 dark:text-gray-200 dark:active:bg-dark-500"
+          >
+            <mat-icon svgIcon="heroicons_outline:x-mark" class="!h-5 !w-5"></mat-icon>
+          </button>
+          <button
+            type="button"
+            (click)="startMove()"
+            class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent-500 text-[15px] font-semibold text-white hover:bg-accent-600 dark:bg-primary-500 dark:hover:bg-primary-600"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:arrows-right-left"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+            Mover {{ selectedCount() }} a otra empresa
+          </button>
+        </div>
+      } @else {
+        <div class="pb-[max(0.5rem,env(safe-area-inset-bottom))]"></div>
+      }
+    }
+
+    <!-- ============================================================
+         PASO 2: ELEGIR EMPRESA DESTINO
+         ============================================================ -->
+    @if (step() === 'move') {
+      <div class="flex-1 overflow-y-auto">
+        <p class="px-5 pb-2 pt-4 text-sm text-gray-500 dark:text-gray-300">
+          Elige la empresa a la que pasarán
+          <span class="font-medium text-black dark:text-white"
+            >{{ selectedCount() }} usuario(s)</span
+          >.
+        </p>
+
+        @if (moveError()) {
+          <div
+            class="mx-5 mb-3 rounded-xl border border-danger-500/30 bg-danger-500/10 px-4 py-3 text-sm text-danger-600 dark:text-danger-400"
+          >
+            {{ moveError() }}
+          </div>
+        }
+
+        @if (targetsLoading()) {
+          <div class="divide-y divide-gray-100 dark:divide-dark-400">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="flex animate-pulse items-center gap-3 px-5 py-3">
+                <div class="h-10 w-10 shrink-0 rounded-full bg-gray-200 dark:bg-dark-500"></div>
+                <div class="h-3 w-1/2 rounded bg-gray-200 dark:bg-dark-500"></div>
+              </div>
+            }
+          </div>
+        } @else if (targets().length === 0 && !moveError()) {
+          <p class="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-300">
+            No hay otras empresas activas disponibles.
+          </p>
+        } @else {
+          <ul role="radiogroup" aria-label="Empresa destino">
+            @for (t of targets(); track t.id) {
+              <li class="border-b border-gray-100 last:border-0 dark:border-dark-400">
+                <button
+                  type="button"
+                  role="radio"
+                  (click)="targetId.set(t.id)"
+                  [attr.aria-checked]="targetId() === t.id"
+                  class="flex min-h-[64px] w-full items-center gap-3 px-5 py-3 text-left active:bg-gray-100 dark:active:bg-dark-600 [-webkit-tap-highlight-color:transparent]"
+                  [class]="targetId() === t.id ? 'bg-card' : ''"
+                >
+                  @if (targetId() === t.id) {
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500 text-white dark:bg-primary-500"
+                    >
+                      <mat-icon svgIcon="heroicons_outline:check" class="!h-5 !w-5"></mat-icon>
+                    </span>
+                  } @else {
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500/40 text-black dark:bg-primary-500/15 dark:text-white"
+                    >
+                      <mat-icon
+                        svgIcon="heroicons_outline:building-office-2"
+                        class="!h-5 !w-5"
+                        aria-hidden="true"
+                      ></mat-icon>
+                    </span>
+                  }
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-medium text-black dark:text-white">
+                      {{ t.name }}
+                    </span>
+                    <span class="block truncate text-xs text-gray-500 dark:text-gray-300">
+                      {{ t.users_count }} usuario(s) · {{ t.wings_count }} ala(s)
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <div
+        class="flex gap-2 border-t border-gray-100 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-dark-400"
+      >
+        <button
+          type="button"
+          (click)="backToDetail()"
+          [disabled]="moving()"
+          class="h-12 flex-1 rounded-xl bg-gray-100 text-[15px] font-semibold text-gray-700 active:bg-gray-200 disabled:opacity-40 dark:bg-dark-600 dark:text-gray-200 dark:active:bg-dark-500"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmMove()"
+          [disabled]="!canMove()"
+          class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent-500 text-[15px] font-semibold text-white hover:bg-accent-600 disabled:opacity-40 dark:bg-primary-500 dark:hover:bg-primary-600"
+        >
+          @if (moving()) {
+            <mat-icon
+              svgIcon="heroicons_outline:arrow-path"
+              class="!h-4 !w-4 animate-spin"
+              aria-hidden="true"
+            ></mat-icon>
+          }
+          {{ targetCompany() ? 'Mover a ' + targetCompany()!.name : 'Mover' }}
+        </button>
+      </div>
+    }
+  </div>
+</div>

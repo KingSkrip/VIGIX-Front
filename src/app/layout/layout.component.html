@@ -1,318 +1,506 @@
-<div
-  class="flex h-dvh w-full flex-col overflow-hidden bg-white text-gray-900 dark:bg-dark-900 dark:text-gray-100"
->
+<div class="flex h-dvh w-full flex-col overflow-hidden bg-default text-black dark:text-white">
+  <!-- Capa para cerrar menús -->
+  @if (userMenuOpen() || notificationsOpen()) {
+    <div
+      class="fixed inset-0 z-40 max-lg:bg-dark-900/50 max-lg:backdrop-blur-sm"
+      (click)="closeMenus()"
+    ></div>
+  }
+
   <!-- ================= BARRA SUPERIOR ================= -->
-  <header
-    class="flex h-14 shrink-0 items-center gap-3 border-b border-black/10 px-4 dark:border-white/10"
-  >
-    <button
-      type="button"
-      class="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"
-      aria-label="Mostrar u ocultar menú"
-      (click)="toggleSidebar()"
+  <div class="shrink-0 px-3 pt-3 lg:relative lg:z-50">
+    <header
+      class="flex h-14 items-center gap-3 rounded-2xl border border-gray-200 bg-card px-3 shadow-sm backdrop-blur-md dark:border-dark-400 lg:h-16"
     >
-      <mat-icon svgIcon="heroicons_outline:bars-3" class="!h-5 !w-5" aria-hidden="true"></mat-icon>
-    </button>
+      <!-- Hamburguesa (solo PC) -->
+      <button
+        type="button"
+        class="hidden h-10 w-10 items-center justify-center rounded-xl text-black transition-colors hover:bg-accent-300 hover:text-black dark:text-gray-200 dark:hover:bg-primary-400/20 dark:hover:text-white lg:flex"
+        [class.bg-accent-200]="sidebarOpen()"
+        [class.text-black]="sidebarOpen()"
+        [class.dark:bg-primary-500/20]="sidebarOpen()"
+        [class.dark:text-white]="sidebarOpen()"
+        aria-label="Mostrar u ocultar menú"
+        [attr.aria-expanded]="sidebarOpen()"
+        (click)="toggleSidebar()"
+      >
+        <mat-icon
+          svgIcon="heroicons_outline:bars-3"
+          class="!h-5 !w-5"
+          aria-hidden="true"
+        ></mat-icon>
+      </button>
 
-    <a routerLink="/" class="flex h-full items-center" aria-label="VIGIX - Inicio">
-      <img
-        [src]="assets.logos.lateral"
-        alt="VIGIX"
-        class="h-11 w-auto max-w-40 object-contain"
-        draggable="false"
-      />
-    </a>
+      <span class="hidden h-8 w-px bg-gray-200 dark:bg-dark-400 lg:block"></span>
 
-    <div class="flex-1"></div>
+      <a [routerLink]="homeRoute()" class="flex h-full items-center" aria-label="VIGIX - Inicio">
+        <img
+          [src]="assets.logos.lateral"
+          alt="VIGIX"
+          class="h-9 w-auto max-w-32 object-contain lg:h-10 lg:max-w-36"
+          draggable="false"
+        />
+      </a>
 
-    <!-- Capa para cerrar menús -->
-    @if (userMenuOpen() || notificationsOpen()) {
-      <div class="fixed inset-0 z-40" (click)="closeMenus()"></div>
-    }
+      <div class="flex-1"></div>
 
-    <div class="relative z-50 flex items-center gap-2">
-      <!-- ================= NOTIFICACIONES ================= -->
-      <div class="relative">
-        <button
-          type="button"
-          class="relative flex h-10 w-10 items-center justify-center rounded-full bg-black/5 transition-colors hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20"
-          [class.!bg-blue-500/20]="notificationsOpen()"
-          aria-label="Notificaciones"
-          [attr.aria-expanded]="notificationsOpen()"
-          (click)="toggleNotifications()"
-        >
-          <mat-icon
-            svgIcon="heroicons_outline:bell"
-            class="!h-5 !w-5"
-            aria-hidden="true"
-          ></mat-icon>
-
-          @if (unreadCount() > 0) {
-            <span
-              class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white"
-            >
-              {{ unreadCount() > 9 ? '9+' : unreadCount() }}
-            </span>
-          }
-        </button>
-
-        @if (notificationsOpen()) {
-          <div
-            class="absolute right-0 top-12 w-80 overflow-hidden rounded-xl border border-black/10 bg-white shadow-2xl dark:border-white/10 dark:bg-dark-800"
-          >
-            <div class="flex items-center justify-between px-4 py-3">
-              <h3 class="text-lg font-bold">Notificaciones</h3>
-
-              @if (unreadCount() > 0) {
-                <button
-                  type="button"
-                  class="text-xs font-medium text-blue-500 hover:underline"
-                  (click)="markAllAsRead()"
-                >
-                  Marcar todo como leído
-                </button>
-              }
-            </div>
-
-            <div class="max-h-96 overflow-y-auto px-2 pb-2">
-              @for (n of notifications(); track n.id) {
-                <button
-                  type="button"
-                  class="flex w-full items-start gap-3 rounded-lg p-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-                  (click)="markAsRead(n.id)"
-                >
-                  <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-500"
-                  >
-                    <mat-icon
-                      svgIcon="heroicons_outline:information-circle"
-                      class="!h-5 !w-5"
-                      aria-hidden="true"
-                    ></mat-icon>
-                  </div>
-
-                  <div class="min-w-0 flex-1">
-                    <p class="text-sm" [class.font-semibold]="!n.read">{{ n.title }}</p>
-                    <p class="truncate text-xs opacity-70">{{ n.description }}</p>
-                    <p
-                      class="mt-0.5 text-xs"
-                      [class.text-blue-500]="!n.read"
-                      [class.opacity-60]="n.read"
-                    >
-                      {{ n.time }}
-                    </p>
-                  </div>
-
-                  @if (!n.read) {
-                    <span class="mt-4 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"></span>
-                  }
-                </button>
-              } @empty {
-                <div class="flex flex-col items-center justify-center px-4 py-8 text-center">
-                  <mat-icon
-                    svgIcon="heroicons_outline:bell-slash"
-                    class="!mb-2 !h-8 !w-8 opacity-40"
-                    aria-hidden="true"
-                  ></mat-icon>
-                  <p class="text-sm opacity-60">No tienes notificaciones</p>
-                </div>
-              }
-            </div>
-          </div>
-        }
-      </div>
-
-      <!-- ================= PERFIL ================= -->
-      <div class="relative">
-        <button
-          type="button"
-          class="relative block h-10 w-10 rounded-full ring-2 ring-transparent transition-all hover:ring-black/10 dark:hover:ring-white/20"
-          aria-label="Cuenta"
-          [attr.aria-expanded]="userMenuOpen()"
-          (click)="toggleUserMenu()"
-        >
-          @if (user().avatar) {
-            <img
-              [src]="user().avatar"
-              [alt]="user().name"
-              class="h-10 w-10 rounded-full object-cover"
-            />
-          } @else {
-            <span
-              class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white"
-            >
-              {{ initials() }}
-            </span>
-          }
-
+      <!-- Notificaciones (solo móvil) -->
+      <button
+        type="button"
+        class="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-600 transition-colors dark:text-gray-300 lg:hidden"
+        [class.bg-accent-100]="notificationsOpen()"
+        [class.text-accent-600]="notificationsOpen()"
+        [class.dark:bg-primary-500/20]="notificationsOpen()"
+        [class.dark:text-primary-400]="notificationsOpen()"
+        aria-label="Notificaciones"
+        [attr.aria-expanded]="notificationsOpen()"
+        (click)="toggleNotifications()"
+      >
+        <mat-icon
+          [svgIcon]="notificationsOpen() ? 'heroicons_solid:bell' : 'heroicons_outline:bell'"
+          class="!h-6 !w-6"
+          aria-hidden="true"
+        ></mat-icon>
+        @if (unreadCount() > 0) {
           <span
-            class="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-gray-200 dark:border-dark-900 dark:bg-dark-700"
+            class="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-card"
+          >
+            {{ unreadCount() > 9 ? '9+' : unreadCount() }}
+          </span>
+        }
+      </button>
+
+      <!-- Acciones (solo PC) -->
+      <div class="hidden items-center gap-2 lg:flex">
+        <!-- Notificaciones -->
+        <div class="relative">
+          <button
+            type="button"
+            class="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-600 transition-colors hover:bg-card-primary hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+            [class.bg-accent-100]="notificationsOpen()"
+            [class.text-accent-600]="notificationsOpen()"
+            [class.dark:bg-primary-500/20]="notificationsOpen()"
+            [class.dark:text-primary-400]="notificationsOpen()"
+            aria-label="Notificaciones"
+            [attr.aria-expanded]="notificationsOpen()"
+            (click)="toggleNotifications()"
           >
             <mat-icon
-              svgIcon="heroicons_solid:chevron-down"
-              class="!h-2.5 !w-2.5"
+              svgIcon="heroicons_outline:bell"
+              class="!h-5 !w-5"
               aria-hidden="true"
             ></mat-icon>
-          </span>
-        </button>
 
-        @if (userMenuOpen()) {
-          <div
-            class="absolute right-0 top-12 w-80 rounded-xl border border-black/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-dark-800"
-          >
-            <!-- Tarjeta del usuario -->
-            <div class="rounded-xl p-1 shadow-md dark:bg-dark-700/50">
-              <a
-                routerLink="/profile"
-                (click)="closeMenus()"
-                class="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              >
-                @if (user().avatar) {
-                  <img
-                    [src]="user().avatar"
-                    [alt]="user().name"
-                    class="h-10 w-10 rounded-full object-cover"
-                  />
-                } @else {
-                  <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white"
-                  >
-                    {{ initials() }}
-                  </span>
-                }
-
-                <div class="min-w-0 flex-1">
-                  <p class="truncate font-semibold">{{ user().name }}</p>
-                  <p class="truncate text-xs opacity-60">{{ user().email }}</p>
-                </div>
-
-                <mat-icon
-                  svgIcon="heroicons_outline:chevron-right"
-                  class="!h-5 !w-5 shrink-0 opacity-50"
-                  aria-hidden="true"
-                ></mat-icon>
-              </a>
-            </div>
-
-            <!-- Opciones -->
-            <nav class="mt-3 flex flex-col">
-              @for (link of menuLinks; track link.route) {
-                <a
-                  [routerLink]="link.route"
-                  (click)="closeMenus()"
-                  class="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  <span
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 dark:bg-white/10"
-                  >
-                    <mat-icon [svgIcon]="link.icon" class="!h-5 !w-5" aria-hidden="true"></mat-icon>
-                  </span>
-                  <span class="flex-1 text-sm font-medium">{{ link.label }}</span>
-                  <mat-icon
-                    svgIcon="heroicons_outline:chevron-right"
-                    class="!h-5 !w-5 opacity-50"
-                    aria-hidden="true"
-                  ></mat-icon>
-                </a>
-              }
-
-              <!-- @if (passkeySupported()) {
-  <button
-    type="button"
-    (click)="togglePasskey()"
-    [disabled]="passkeyBusy()"
-    class="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white/10"
-  >
-    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 dark:bg-white/10">
-      <mat-icon
-        svgIcon="heroicons_outline:finger-print"
-        class="!h-5 !w-5"
-      ></mat-icon>
-    </span>
-
-    <span class="flex-1 text-sm font-medium">
-      {{ passkeyEnabled() ? 'Desactivar huella' : 'Activar huella' }}
-    </span>
-
-    <span
-      class="rounded-full px-2 py-0.5 text-xs font-medium"
-      [class]="passkeyEnabled()
-        ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300'
-        : 'bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-gray-400'"
-    >
-      {{ passkeyEnabled() ? 'Activada' : 'Desactivada' }}
-    </span>
-  </button>
-
-  @if (passkeyMessage(); as msg) {
-    <p
-      class="px-4 pb-2 text-xs"
-      [class]="msg.type === 'ok'
-        ? 'text-primary-700 dark:text-primary-300'
-        : 'text-danger-600 dark:text-danger-400'"
-    >
-      {{ msg.text }}
-    </p>
-  }
-} -->
-
-              <button
-                type="button"
-                (click)="signOut()"
-                [disabled]="isSigningOut()"
-                class="flex items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-red-400"
-              >
+            @if (unreadCount() > 0) {
+              <span class="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center">
                 <span
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 dark:bg-white/10"
+                  class="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger-500 opacity-50"
+                ></span>
+                <span
+                  class="relative flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-card"
                 >
-                  <mat-icon
-                    svgIcon="heroicons_outline:arrow-right-on-rectangle"
-                    class="!h-5 !w-5"
-                    aria-hidden="true"
-                  ></mat-icon>
+                  {{ unreadCount() > 9 ? '9+' : unreadCount() }}
                 </span>
-                <span class="flex-1 text-sm font-medium">
-                  {{ isSigningOut() ? 'Cerrando sesión...' : 'Cerrar sesión' }}
-                </span>
-              </button>
-            </nav>
-          </div>
-        }
+              </span>
+            }
+          </button>
+
+          @if (notificationsOpen()) {
+            <div
+              class="absolute right-0 top-14 hidden w-96 overflow-hidden rounded-2xl border border-gray-200 bg-card shadow-2xl dark:border-dark-400 lg:block"
+            >
+              <ng-container [ngTemplateOutlet]="notificationsTpl" />
+            </div>
+          }
+        </div>
+
+        <!-- Perfil -->
+        <div class="relative">
+          <button
+            type="button"
+            class="flex h-11 items-center gap-2 rounded-full border border-gray-200 bg-card py-0.5 pl-0.5 pr-3 transition-all hover:border-gray-300 hover:shadow-sm dark:border-dark-400 dark:hover:border-dark-300"
+            [class.!border-accent-500]="userMenuOpen()"
+            [class.dark:!border-primary-500]="userMenuOpen()"
+            aria-label="Cuenta"
+            [attr.aria-expanded]="userMenuOpen()"
+            (click)="toggleUserMenu()"
+          >
+            <ng-container
+              [ngTemplateOutlet]="avatarTpl"
+              [ngTemplateOutletContext]="{ size: 'sm' }"
+            />
+
+            <span class="max-w-32 truncate text-sm font-medium">{{ user().name }}</span>
+
+            <mat-icon
+              svgIcon="heroicons_solid:chevron-down"
+              class="!h-4 !w-4 opacity-60 transition-transform duration-200"
+              [class.rotate-180]="userMenuOpen()"
+              aria-hidden="true"
+            ></mat-icon>
+          </button>
+
+          @if (userMenuOpen()) {
+            <div
+              class="absolute right-0 top-14 hidden w-72 overflow-hidden rounded-2xl border border-gray-200 bg-card shadow-2xl dark:border-dark-400 lg:block"
+            >
+              <ng-container [ngTemplateOutlet]="userMenuTpl" />
+            </div>
+          }
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
+  </div>
 
   <!-- ================= CUERPO ================= -->
-  <div class="relative flex min-h-0 flex-1">
+  <div
+    class="relative flex min-h-0 flex-1 gap-3 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-3"
+  >
+    <!-- Sidebar (solo PC) -->
     @if (sidebarOpen()) {
-      <div class="absolute inset-0 z-20 bg-black/40 lg:hidden" (click)="closeSidebar()"></div>
+      <aside
+        class="hidden w-64 shrink-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-card shadow-sm dark:border-dark-400 lg:flex"
+        aria-label="Menú principal"
+      >
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <app-sidebar [navigation]="navigationItems()" />
+        </div>
+      </aside>
     }
 
-    <aside
-      class="absolute inset-y-0 left-0 z-30 w-64 shrink-0 overflow-y-auto border-r border-black/10 bg-white transition-transform duration-200 dark:border-white/10 dark:bg-dark-900 lg:static"
-      [class.-translate-x-full]="!sidebarOpen()"
-      [class.lg:hidden]="!sidebarOpen()"
+    <main
+      class="min-w-0 flex-1 overflow-y-auto rounded-2xl border border-gray-200 shadow-sm dark:border-dark-400"
     >
-      <!-- <app-sidebar /> -->
-      <div class="p-4 text-sm opacity-50">Menú lateral</div>
-    </aside>
-
-    <main class="min-w-0 flex-1 overflow-y-auto">
       <router-outlet />
     </main>
   </div>
 
-  <!-- ================= BARRA INFERIOR ================= -->
-  <footer
-    class="flex h-12 shrink-0 items-center justify-between border-t border-black/10 px-4 dark:border-white/10"
-  >
-    <span class="text-xs opacity-60">© {{ currentYear }} {{ appName }}</span>
-
+  <!-- ================= PIE (PC) ================= -->
+  <footer class="hidden h-10 shrink-0 items-center justify-between px-6 pb-1 lg:flex">
+    <span class="text-xs opacity-50">© {{ currentYear }} {{ appName }}</span>
     <img
       [src]="assets.logos.bottom"
       [alt]="appName"
-      class="h-8 w-auto max-w-32 object-contain opacity-80"
+      class="h-6 w-auto max-w-28 object-contain"
       draggable="false"
     />
   </footer>
+
+  <!-- ================= NAVEGACIÓN INFERIOR (MÓVIL) ================= -->
+  <nav
+    class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden"
+    aria-label="Navegación"
+  >
+    <div
+      class="grid grid-cols-3 items-center rounded-2xl border border-gray-200 bg-card p-1.5 shadow-lg shadow-dark-900/10 backdrop-blur-md dark:border-dark-400"
+    >
+      <!-- Menú -->
+      <button
+        type="button"
+        class="flex flex-col items-center gap-0.5 py-1"
+        [attr.aria-expanded]="sidebarOpen()"
+        (click)="toggleSidebar()"
+      >
+        <ng-container
+          [ngTemplateOutlet]="navIconTpl"
+          [ngTemplateOutletContext]="{
+            icon: sidebarOpen() ? 'heroicons_solid:squares-2x2' : 'heroicons_outline:squares-2x2',
+            active: sidebarOpen(),
+          }"
+        />
+        <span
+          class="text-[11px] font-medium"
+          [class.text-accent-600]="sidebarOpen()"
+          [class.dark:text-primary-400]="sidebarOpen()"
+          [class.opacity-70]="!sidebarOpen()"
+        >
+          Menú
+        </span>
+      </button>
+
+      <!-- Inicio -->
+      <a
+        class="flex flex-col items-center gap-0.5 py-1"
+        aria-label="Inicio"
+        [routerLink]="homeRoute()"
+        (click)="closeAll()"
+      >
+        <ng-container
+          [ngTemplateOutlet]="navIconTpl"
+          [ngTemplateOutletContext]="{
+            icon: isHome() ? 'heroicons_solid:home' : 'heroicons_outline:home',
+            active: isHome() && !anyPanelOpen(),
+          }"
+        />
+        <span
+          class="text-[11px] font-medium"
+          [class.text-accent-600]="isHome() && !anyPanelOpen()"
+          [class.dark:text-primary-400]="isHome() && !anyPanelOpen()"
+          [class.opacity-70]="!(isHome() && !anyPanelOpen())"
+        >
+          Inicio
+        </span>
+      </a>
+
+      <!-- Cuenta -->
+      <button
+        type="button"
+        class="flex flex-col items-center gap-0.5 py-1"
+        [attr.aria-expanded]="userMenuOpen()"
+        (click)="toggleUserMenu()"
+      >
+        <span
+          class="flex h-10 w-10 items-center justify-center rounded-full transition-colors"
+          [class.bg-accent-100]="userMenuOpen()"
+          [class.dark:bg-primary-500/20]="userMenuOpen()"
+        >
+          <span
+            class="rounded-full ring-2 transition-all"
+            [class.ring-accent-600]="userMenuOpen()"
+            [class.dark:ring-primary-600]="userMenuOpen()"
+            [class.ring-transparent]="!userMenuOpen()"
+          >
+            <ng-container
+              [ngTemplateOutlet]="avatarTpl"
+              [ngTemplateOutletContext]="{ size: 'xs' }"
+            />
+          </span>
+        </span>
+        <span
+          class="text-[11px] font-medium"
+          [class.text-accent-600]="userMenuOpen()"
+          [class.dark:text-primary-400]="userMenuOpen()"
+          [class.opacity-70]="!userMenuOpen()"
+        >
+          Cuenta
+        </span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= HOJAS INFERIORES (MÓVIL) ================= -->
+  @if (sidebarOpen()) {
+    <menu-sheet (closed)="closeSidebar()">
+      <app-sidebar [navigation]="navigationItems()" />
+    </menu-sheet>
+  }
+
+  @if (notificationsOpen()) {
+    <notifications-sheet>
+      <ng-container [ngTemplateOutlet]="notificationsTpl" />
+    </notifications-sheet>
+  }
+
+  @if (userMenuOpen()) {
+    <perfil-sheet>
+      <ng-container [ngTemplateOutlet]="userMenuTpl" [ngTemplateOutletContext]="{ sheet: true }" />
+    </perfil-sheet>
+  }
 </div>
+
+<!-- =====================================================================
+     PLANTILLAS COMPARTIDAS (PC y móvil)
+====================================================================== -->
+
+<!-- Avatar -->
+<ng-template #avatarTpl let-size="size">
+  @if (user().avatar) {
+    <img
+      [src]="user().avatar"
+      [alt]="user().name"
+      class="rounded-full object-cover"
+      [class.h-7]="size === 'xs'"
+      [class.w-7]="size === 'xs'"
+      [class.h-9]="size === 'sm'"
+      [class.w-9]="size === 'sm'"
+      [class.h-16]="size === 'lg'"
+      [class.w-16]="size === 'lg'"
+    />
+  } @else {
+    <span
+      class="flex items-center justify-center rounded-full bg-gradient-to-br from-accent-500 to-secondary-500 font-semibold text-white dark:from-primary-500"
+      [class.h-7]="size === 'xs'"
+      [class.w-7]="size === 'xs'"
+      [class.text-[10px]]="size === 'xs'"
+      [class.h-9]="size === 'sm'"
+      [class.w-9]="size === 'sm'"
+      [class.text-sm]="size === 'sm'"
+      [class.h-16]="size === 'lg'"
+      [class.w-16]="size === 'lg'"
+      [class.text-lg]="size === 'lg'"
+    >
+      {{ initials() }}
+    </span>
+  }
+</ng-template>
+
+<!-- Icono de la barra inferior con "píldora" activa -->
+<ng-template #navIconTpl let-icon="icon" let-active="active">
+  <span
+    class="flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-200"
+    [class.bg-accent-100]="active"
+    [class.text-accent-600]="active"
+    [class.dark:bg-primary-500/20]="active"
+    [class.dark:text-primary-400]="active"
+    [class.text-gray-600]="!active"
+    [class.dark:text-gray-300]="!active"
+  >
+    <mat-icon [svgIcon]="icon" class="!h-[22px] !w-[22px]" aria-hidden="true"></mat-icon>
+  </span>
+</ng-template>
+
+<!-- Notificaciones -->
+<ng-template #notificationsTpl>
+  <div
+    class="flex items-center justify-between border-b border-gray-200 bg-card-primary px-4 py-3 dark:border-dark-400 max-lg:bg-transparent max-lg:px-5"
+  >
+    <div class="flex items-center gap-2">
+      <h3 class="text-base font-bold max-lg:text-lg">Notificaciones</h3>
+      @if (unreadCount() > 0) {
+        <span
+          class="rounded-full bg-accent-600 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-primary-600"
+        >
+          {{ unreadCount() }} nuevas
+        </span>
+      }
+    </div>
+
+    @if (unreadCount() > 0) {
+      <button
+        type="button"
+        class="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-accent-600 transition-colors hover:bg-accent-50 dark:text-primary-400 dark:hover:bg-primary-500/10"
+        (click)="markAllAsRead()"
+      >
+        <mat-icon svgIcon="heroicons_outline:check" class="!h-4 !w-4" aria-hidden="true"></mat-icon>
+        Marcar todo
+      </button>
+    }
+  </div>
+
+  <div class="divide-y divide-gray-200 overflow-y-auto dark:divide-dark-400 lg:max-h-96">
+    @for (n of notifications(); track n.id) {
+      <button
+        type="button"
+        class="relative flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-card-primary active:bg-card-primary max-lg:px-5 max-lg:py-4"
+        [class.bg-accent-50/60]="!n.read"
+        [class.dark:bg-primary-500/5]="!n.read"
+        (click)="markAsRead(n.id)"
+      >
+        @if (!n.read) {
+          <span
+            class="absolute inset-y-0 left-0 w-1 rounded-r bg-accent-600 dark:bg-primary-600"
+          ></span>
+        }
+
+        <div
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+          [class.bg-accent-600]="!n.read"
+          [class.dark:bg-primary-600]="!n.read"
+          [class.text-white]="!n.read"
+          [class.bg-card-primary]="n.read"
+          [class.text-gray-500]="n.read"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:information-circle"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-baseline justify-between gap-2">
+            <p class="truncate text-sm" [class.font-semibold]="!n.read">{{ n.title }}</p>
+            <span class="shrink-0 text-[11px] opacity-50">{{ n.time }}</span>
+          </div>
+          <p class="mt-0.5 line-clamp-2 text-xs opacity-70">{{ n.description }}</p>
+        </div>
+      </button>
+    } @empty {
+      <div class="flex flex-col items-center justify-center px-4 py-10 text-center">
+        <span class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-card-primary">
+          <mat-icon
+            svgIcon="heroicons_outline:bell-slash"
+            class="!h-7 !w-7 opacity-50"
+            aria-hidden="true"
+          ></mat-icon>
+        </span>
+        <p class="text-sm font-medium">Todo al día</p>
+        <p class="text-xs opacity-60">No tienes notificaciones</p>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<!-- Menú de usuario -->
+<ng-template #userMenuTpl let-sheet="sheet">
+  <div class="relative">
+    <div
+      class="h-16 bg-gradient-to-r from-accent-600 to-primary-600 dark:from-primary-600"
+      [class.h-20]="sheet"
+    >
+      @if (sheet) {
+        <div class="flex justify-center pt-3">
+          <span class="h-1.5 w-10 rounded-full bg-white/50"></span>
+        </div>
+      }
+    </div>
+
+    <a
+      routerLink="/profile"
+      class="group -mt-8 flex flex-col items-center px-4 pb-4 text-center"
+      (click)="closeMenus()"
+    >
+      <span class="rounded-full ring-4 ring-card">
+        <ng-container [ngTemplateOutlet]="avatarTpl" [ngTemplateOutletContext]="{ size: 'lg' }" />
+      </span>
+
+      <p class="mt-2 max-w-full truncate font-semibold">{{ user().name }}</p>
+      <p class="max-w-full truncate text-xs opacity-60">{{ user().email }}</p>
+
+      <span
+        class="mt-3 rounded-full border border-gray-200 px-3 py-1 text-xs font-medium transition-colors group-hover:border-accent-500 group-hover:text-accent-600 dark:border-dark-300 dark:group-hover:border-primary-500 dark:group-hover:text-primary-400"
+      >
+        Ver mi perfil
+      </span>
+    </a>
+  </div>
+
+  <nav class="flex flex-col border-t border-gray-200 p-2 dark:border-dark-400">
+    @for (link of menuLinks; track link.route) {
+      <a
+        [routerLink]="link.route"
+        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors dark:hover:bg-card-primary dark:active:bg-card-primary max-lg:py-3.5"
+        (click)="closeMenus()"
+      >
+        <mat-icon
+          [svgIcon]="link.icon"
+          class="!h-5 !w-5 text-gray-500 transition-colors group-hover:text-accent-600 dark:text-gray-400 dark:group-hover:text-primary-400"
+          aria-hidden="true"
+        ></mat-icon>
+        <span class="flex-1 text-sm font-medium">{{ link.label }}</span>
+        <mat-icon
+          svgIcon="heroicons_outline:chevron-right"
+          class="!h-4 !w-4 opacity-50 transition-all lg:-translate-x-1 lg:opacity-0 lg:group-hover:translate-x-0 lg:group-hover:opacity-50"
+          aria-hidden="true"
+        ></mat-icon>
+      </a>
+    }
+  </nav>
+
+  <div class="border-t border-gray-200 p-2 dark:border-dark-400">
+    <button
+      type="button"
+      class="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-danger-600 transition-colors hover:bg-danger-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-danger-400 dark:hover:bg-danger-500/10 max-lg:bg-danger-50 max-lg:py-3.5 max-lg:dark:bg-danger-500/10"
+      [disabled]="isSigningOut()"
+      (click)="signOut()"
+    >
+      <mat-icon
+        svgIcon="heroicons_outline:arrow-right-on-rectangle"
+        class="!h-5 !w-5"
+        [class.animate-pulse]="isSigningOut()"
+        aria-hidden="true"
+      ></mat-icon>
+      {{ isSigningOut() ? 'Cerrando sesión...' : 'Cerrar sesión' }}
+    </button>
+  </div>
+</ng-template>

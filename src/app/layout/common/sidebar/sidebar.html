@@ -1,0 +1,18 @@
+<nav class="flex flex-col gap-1 p-3">
+  @for (item of navigation(); track item.id) {
+    @if (item.type === 'basic') {
+      <a
+        [routerLink]="item.link"
+        routerLinkActive="bg-accent-500/40 text-black dark:bg-primary-500/15 dark:text-white"
+        [routerLinkActiveOptions]="{ exact: false }"
+        class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors hover:bg-accent-200/50 dark:hover:bg-white/5"
+      >
+        @if (item.icon) {
+          <mat-icon [svgIcon]="item.icon" class="!h-5 !w-5"></mat-icon>
+        }
+
+        <span>{{ item.title }}</span>
+      </a>
+    }
+  }
+</nav>

@@ -6,6 +6,7 @@ import {
     Input,
     Output,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 
 export type AlertAppearance = 'border' | 'fill' | 'outline' | 'soft';
 
@@ -24,6 +25,9 @@ export type AlertType =
     templateUrl: './alert.component.html',
     styleUrl: './alert.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+     imports: [
+        MatIconModule,
+    ],
 })
 export class AlertComponent {
     @Input() type: AlertType = 'info';

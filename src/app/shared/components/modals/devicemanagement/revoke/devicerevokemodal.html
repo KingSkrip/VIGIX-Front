@@ -1,0 +1,108 @@
+@let list = devices();
+@let act = action();
+
+<div
+  class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
+  (click)="close()"
+>
+  <div
+    class="w-full rounded-t-2xl bg-default pb-[max(1.25rem,env(safe-area-inset-bottom))] text-black shadow-2xl dark:text-white sm:max-w-md sm:rounded-2xl"
+    role="dialog"
+    aria-modal="true"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- Handle (solo móvil) -->
+    <div class="flex justify-center pt-2.5 sm:hidden">
+      <span class="h-1 w-9 rounded-full bg-danger-500"></span>
+    </div>
+
+    <div class="p-5 sm:p-6">
+      <span
+        class="flex h-12 w-12 items-center justify-center rounded-full bg-danger-500/10 text-danger-600 dark:text-danger-400"
+      >
+        <mat-icon
+          svgIcon="heroicons_outline:exclamation-triangle"
+          class="!h-6 !w-6"
+          aria-hidden="true"
+        ></mat-icon>
+      </span>
+
+      @if (list.length === 1) {
+        <h2 class="mt-4 text-base md:text-lg font-semibold text-black dark:text-white">
+          {{ act === 'reject' ? 'Rechazar dispositivo' : 'Revocar dispositivo' }}
+        </h2>
+        <p class="mt-1 text-xs md:text-sm text-gray-600 dark:text-gray-300">
+          <span class="font-medium text-black dark:text-white">{{
+            deviceTitle(list[0])
+          }}</span>
+          de {{ list[0].owner.name }}.
+          @if (act === 'revoke') {
+            Se cerrarán todas las sesiones activas de este dispositivo.
+          }
+        </p>
+      } @else {
+        <h2 class="mt-4 text-base md:text-lg font-semibold text-black dark:text-white">
+          {{ act === 'reject' ? 'Rechazar' : 'Revocar' }} {{ list.length }} dispositivos
+        </h2>
+        <p class="mt-1 text-xs md:text-sm text-gray-600 dark:text-gray-300">
+          @if (act === 'revoke') {
+            Se cerrarán todas las sesiones activas de estos dispositivos.
+          } @else {
+            Se rechazarán los dispositivos seleccionados.
+          }
+        </p>
+      }
+
+      @if (error()) {
+        <div
+          class="mt-3 rounded-lg border border-danger-500/30 bg-danger-500/10 px-3 py-2 text-xs text-danger-700 dark:text-danger-400"
+        >
+          {{ error() }}
+        </div>
+      }
+
+      <label class="mt-4 block">
+        <span class="mb-1 block text-xs md:text-sm font-medium text-black dark:text-white">
+          Motivo (opcional)
+        </span>
+        <textarea
+          [(ngModel)]="reason"
+          [disabled]="busy()"
+          rows="3"
+          maxlength="255"
+          placeholder="Ej. dispositivo no reconocido por el usuario"
+          class="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs md:text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 disabled:opacity-50 dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+        ></textarea>
+        <span class="mt-1 block text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">
+          {{ reason.length }}/255
+        </span>
+      </label>
+
+      <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          (click)="close()"
+          [disabled]="busy()"
+          class="h-11 rounded-lg border border-gray-200 bg-default px-4 text-sm font-semibold text-black hover:bg-gray-100 disabled:opacity-40 dark:border-dark-400 dark:text-white dark:hover:bg-dark-500 sm:flex-1"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirm()"
+          [disabled]="busy()"
+          class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-danger-500 px-4 text-sm font-semibold text-white hover:bg-danger-600 disabled:opacity-60 sm:flex-1"
+        >
+          @if (busy()) {
+            <mat-icon
+              svgIcon="heroicons_outline:arrow-path"
+              class="!h-4 !w-4 animate-spin"
+              aria-hidden="true"
+            ></mat-icon>
+          }
+          {{ act === 'reject' ? 'Rechazar' : 'Revocar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

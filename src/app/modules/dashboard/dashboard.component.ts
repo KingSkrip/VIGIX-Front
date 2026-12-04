@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
     selector: 'app-dashboard',
@@ -9,6 +10,7 @@ import {
     templateUrl: './dashboard.component.html',
     styleUrl: './dashboard.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MatIconModule] 
 })
 export class DashboardComponent {
 

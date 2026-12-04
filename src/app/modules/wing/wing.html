@@ -1,0 +1,721 @@
+<section class="min-h-dvh w-full bg-card p-4 text-black sm:p-6 lg:p-8 dark:text-white">
+  <div class="mx-auto max-w-screen-2xl space-y-6">
+    <!-- ============ AVISO / NOTIFICACIÓN ============ -->
+    @if (notice(); as n) {
+      <div
+        role="status"
+        [class]="
+          n.type === 'success'
+            ? 'flex items-center justify-between gap-3 rounded-2xl border border-success-500/30 bg-success-500/10 px-4 py-3 text-sm font-medium text-success-700 dark:text-success-400'
+            : 'flex items-center justify-between gap-3 rounded-2xl border border-danger-500/30 bg-danger-500/10 px-4 py-3 text-sm font-medium text-danger-700 dark:text-danger-400'
+        "
+      >
+        <div class="flex items-center gap-2.5">
+          <mat-icon
+            [svgIcon]="
+              n.type === 'success'
+                ? 'heroicons_outline:check-circle'
+                : 'heroicons_outline:exclamation-circle'
+            "
+            class="!h-5 !w-5 shrink-0"
+          ></mat-icon>
+          <span>{{ n.text }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="dismissNotice()"
+          class="rounded-lg p-1 transition hover:bg-black/5 dark:hover:bg-white/10"
+          aria-label="Cerrar aviso"
+        >
+          <mat-icon svgIcon="heroicons_outline:x-mark" class="!h-4 !w-4"></mat-icon>
+        </button>
+      </div>
+    }
+
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+      <div>
+        <h1
+          class="font-display text-lg font-semibold tracking-tight text-black dark:text-white md:text-3xl"
+        >
+          Alas
+        </h1>
+        <p class="mt-1 hidden max-w-xl text-black dark:text-white md:block">
+          Administra las alas donde se agrupan tus puntos de control QR.
+        </p>
+      </div>
+
+      <div class="relative flex w-full items-center gap-2 md:w-auto md:shrink-0">
+        <!-- Buscador (solo móvil) -->
+        <div class="relative min-w-0 flex-1 md:hidden">
+          <mat-icon
+            svgIcon="heroicons_outline:magnifying-glass"
+            class="pointer-events-none absolute left-3 top-1/2 !h-4 !w-4 -translate-y-1/2 !text-black dark:!text-white"
+          ></mat-icon>
+          <input
+            type="search"
+            [ngModel]="search()"
+            (ngModelChange)="onSearchChange($event)"
+            placeholder="Buscar ala o código..."
+            class="h-11 w-full rounded-full border border-gray-200 bg-default pl-9 pr-3 text-sm text-black placeholder-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+          />
+        </div>
+
+        <!-- Embudo (solo móvil y solo si hay filtros que mostrar) -->
+        <button
+          type="button"
+          (click)="filtersOpen.set(!filtersOpen())"
+          [attr.aria-expanded]="filtersOpen()"
+          aria-controls="wing-filters"
+          aria-label="Filtros"
+          title="Filtros"
+          class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:border-dark-400 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600 md:hidden"
+          [class.!border-accent-500]="filtersOpen()"
+          [class.!text-accent-700]="filtersOpen()"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:funnel"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+          @if (activeFiltersCount() > 0) {
+            <span
+              class="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent-500 px-1 text-xs font-semibold tabular-nums text-white dark:bg-primary-500"
+              >{{ activeFiltersCount() }}</span
+            >
+          }
+        </button>
+
+        <!-- Nueva ala -->
+        <button
+          type="button"
+          (click)="openCreate()"
+          aria-label="Nueva ala"
+          title="Nueva ala"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-500 text-white shadow-sm hover:bg-accent-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 dark:bg-primary-500 dark:hover:bg-primary-600 md:h-auto md:w-auto md:gap-2 md:rounded-lg md:px-4 md:py-2"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:plus"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+          <span class="hidden md:inline">Nueva ala</span>
+        </button>
+
+        <!-- Popover de filtros (solo móvil) -->
+        @if (filtersOpen()) {
+          <div class="fixed inset-0 z-30 md:hidden" (click)="filtersOpen.set(false)"></div>
+
+          <div
+            id="wing-filters"
+            role="dialog"
+            aria-label="Filtros"
+            class="absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-default text-black shadow-xl dark:border-dark-400 dark:text-white md:hidden"
+          >
+            <div
+              class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-dark-400"
+            >
+              <span class="text-sm font-semibold">Filtros</span>
+              @if (activeFiltersCount() > 0) {
+                <button
+                  type="button"
+                  (click)="clearDrawerFilters()"
+                  class="text-xs font-semibold text-accent-700 hover:underline dark:text-primary-400"
+                >
+                  Limpiar
+                </button>
+              }
+            </div>
+
+            <div class="space-y-2 p-4">
+              <label class="block">
+                <span class="mb-1 block text-xs font-medium text-black dark:text-white">
+                  Estatus
+                </span>
+                <select
+                  [ngModel]="statusFilter()"
+                  (ngModelChange)="onStatusFilterChange($event)"
+                  class="w-full rounded-lg border border-gray-200 bg-card px-3 py-2 text-sm text-black focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+                >
+                  <option value="all">Todos los estatus</option>
+                  <option value="active">Activas</option>
+                  <option value="inactive">Inactivas</option>
+                </select>
+              </label>
+            </div>
+
+            <div
+              class="border-t border-gray-100 px-4 py-2 text-right text-xs italic dark:border-dark-400"
+            >
+              {{
+                activeFiltersCount() === 0
+                  ? 'Sin filtros'
+                  : activeFiltersCount() +
+                    (activeFiltersCount() === 1 ? ' filtro activo' : ' filtros activos')
+              }}
+            </div>
+          </div>
+        }
+      </div>
+    </header>
+
+    <!-- ============ FILTROS (solo PC) ============ -->
+    <div
+      class="hidden gap-3 rounded-xl border border-gray-200 bg-default p-4 dark:border-dark-400 md:grid md:grid-cols-2 lg:grid-cols-3"
+    >
+      <div class="relative md:col-span-2">
+        <mat-icon
+          svgIcon="heroicons_outline:magnifying-glass"
+          class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 text-black dark:text-white"
+          aria-hidden="true"
+        ></mat-icon>
+        <input
+          type="search"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchChange($event)"
+          placeholder="Buscar por nombre, código o descripción"
+          class="w-full rounded-lg border border-gray-200 bg-card py-2 pl-9 pr-3 text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+        />
+      </div>
+
+      <select
+        [ngModel]="statusFilter()"
+        (ngModelChange)="onStatusFilterChange($event)"
+        aria-label="Filtrar por estatus"
+        class="w-full rounded-lg border border-gray-200 bg-card px-3 py-2 text-sm text-black focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+      >
+        <option value="all">Todos los estatus</option>
+        <option value="active">Activas</option>
+        <option value="inactive">Inactivas</option>
+      </select>
+
+      @if (hasActiveFilters()) {
+        <div class="flex justify-end md:col-span-full">
+          <button
+            type="button"
+            (click)="clearFilters()"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-700 hover:underline dark:text-primary-400"
+          >
+            <mat-icon svgIcon="heroicons_outline:arrow-path" class="!h-4 !w-4"></mat-icon>
+            Limpiar filtros
+          </button>
+        </div>
+      }
+    </div>
+
+    <!-- ============ CONTENIDO PRINCIPAL ============ -->
+    @if (loading()) {
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
+          <div
+            class="h-40 animate-pulse rounded-2xl border border-gray-200 bg-white p-5 dark:border-dark-400 dark:bg-dark-700"
+          ></div>
+        }
+      </div>
+    } @else if (loadError(); as err) {
+      <div
+        class="flex flex-col items-center justify-center rounded-2xl border border-danger-500/30 bg-white p-8 text-center dark:bg-dark-700"
+      >
+        <mat-icon
+          svgIcon="heroicons_outline:exclamation-triangle"
+          class="!h-10 !w-10 text-danger-500"
+        ></mat-icon>
+        <p class="mt-3 text-sm font-semibold text-black dark:text-white">{{ err }}</p>
+        <button
+          type="button"
+          (click)="load()"
+          class="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-accent-500 px-4 text-sm font-semibold text-white hover:bg-accent-600 dark:bg-primary-500 dark:hover:bg-primary-600"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (isEmpty()) {
+      <div
+        class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center dark:border-dark-400 dark:bg-dark-700"
+      >
+        <mat-icon
+          svgIcon="heroicons_outline:squares-2x2"
+          class="!h-10 !w-10 text-gray-400"
+        ></mat-icon>
+        <p class="mt-3 text-base font-semibold text-black dark:text-white">
+          No hay alas que coincidan
+        </p>
+        <p class="mt-1 text-sm text-black dark:text-white">
+          Ajusta los filtros o registra una nueva ala.
+        </p>
+        @if (hasActiveFilters()) {
+          <button
+            type="button"
+            (click)="clearFilters()"
+            class="mt-4 inline-flex h-10 items-center rounded-xl border border-gray-200 px-4 text-sm font-semibold text-black hover:bg-gray-50 dark:border-dark-400 dark:text-white dark:hover:bg-dark-600"
+          >
+            Limpiar filtros
+          </button>
+        }
+      </div>
+    } @else {
+      <!-- ============ PC: TABLA (md en adelante) ============ -->
+      <article
+        class="hidden overflow-hidden rounded-xl border border-gray-200 bg-default dark:border-dark-400 md:block"
+      >
+        <div class="overflow-x-auto text-black dark:text-white">
+          <table class="w-full min-w-[48rem] text-left text-sm">
+            <thead class="border-b border-gray-200 bg-card text-xs dark:border-dark-400">
+              <tr>
+                <th class="px-5 py-2.5 font-medium">Ala / Código</th>
+                @if (showCompanySelect()) {
+                  <th class="px-5 py-2.5 font-medium">Empresa</th>
+                }
+                <th class="px-5 py-2.5 font-medium">Ubicación</th>
+                <th class="px-5 py-2.5 font-medium">Puntos QR</th>
+                <th class="px-5 py-2.5 font-medium">Estatus</th>
+                <th class="px-5 py-2.5 text-right font-medium">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-dark-400">
+              @for (wing of wings(); track trackById($index, wing)) {
+                <tr
+                  class="cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-600"
+                  (click)="openDetail(wing)"
+                >
+                  <td class="px-5 py-3">
+                    <div class="flex items-center gap-3">
+                      <span
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-500/50 text-black dark:bg-primary-500/50 dark:text-white"
+                        [class.opacity-50]="!wing.is_active"
+                      >
+                        <mat-icon
+                          svgIcon="heroicons_outline:squares-2x2"
+                          class="!h-5 !w-5"
+                          aria-hidden="true"
+                        ></mat-icon>
+                      </span>
+                      <div class="min-w-0">
+                        <p class="truncate font-medium text-black dark:text-white">
+                          {{ wing.name }}
+                        </p>
+                        <p class="truncate text-xs text-black dark:text-gray-300">
+                          {{ wing.code }}
+                          @if (wing.description) {
+                            · {{ wing.description }}
+                          }
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+
+                  @if (showCompanySelect()) {
+                    <td class="px-5 py-3 text-sm">
+                      {{ companyName(wing.company_id) ?? '—' }}
+                    </td>
+                  }
+
+                  <td class="px-5 py-3 text-xs">
+                    @if (wing.location_description) {
+                      <span class="line-clamp-2">{{ wing.location_description }}</span>
+                    } @else {
+                      <span class="text-gray-400 dark:text-gray-500">Sin ubicación</span>
+                    }
+                  </td>
+
+                  <td class="px-5 py-3">
+                    <span class="tabular-nums">{{ wing.qr_points_count }}</span>
+                  </td>
+
+                  <td class="px-5 py-3">
+                    @if (wing.is_active) {
+                      <span
+                        class="rounded-full bg-success-500/20 px-2 py-0.5 text-xs font-medium text-black dark:text-white"
+                      >
+                        Activa
+                      </span>
+                    } @else {
+                      <span
+                        class="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-500 dark:text-gray-300"
+                      >
+                        Inactiva
+                      </span>
+                    }
+                  </td>
+
+                  <td class="px-5 py-3">
+                    <div class="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        title="Editar"
+                        [disabled]="isBusy(wing.id)"
+                        (click)="$event.stopPropagation(); openEdit(wing)"
+                        class="rounded-lg p-2 text-black hover:bg-gray-100 hover:text-accent-700 disabled:opacity-40 dark:text-white dark:hover:bg-dark-500 dark:hover:text-primary-400"
+                      >
+                        <mat-icon
+                          svgIcon="heroicons_outline:pencil-square"
+                          class="!h-5 !w-5"
+                          aria-hidden="true"
+                        ></mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        [title]="wing.is_active ? 'Desactivar' : 'Activar'"
+                        [disabled]="isBusy(wing.id)"
+                        (click)="$event.stopPropagation(); toggleStatus(wing)"
+                        class="rounded-lg p-2 disabled:opacity-40"
+                        [class]="
+                          wing.is_active
+                            ? 'text-black hover:bg-danger-500/10 hover:text-danger-600 dark:text-white dark:hover:text-danger-400'
+                            : 'text-black hover:bg-success-500/10 hover:text-success-700 dark:text-white dark:hover:text-success-400'
+                        "
+                      >
+                        @if (isBusy(wing.id)) {
+                          <mat-icon
+                            svgIcon="heroicons_outline:arrow-path"
+                            class="!h-5 !w-5 animate-spin"
+                            aria-hidden="true"
+                          ></mat-icon>
+                        } @else {
+                          <mat-icon
+                            svgIcon="heroicons_outline:power"
+                            class="!h-5 !w-5"
+                            aria-hidden="true"
+                          ></mat-icon>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        title="Eliminar"
+                        [disabled]="isBusy(wing.id)"
+                        (click)="$event.stopPropagation(); askDelete(wing)"
+                        class="rounded-lg p-2 text-danger-600 hover:bg-danger-500/10 disabled:opacity-40 dark:text-danger-400"
+                      >
+                        <mat-icon
+                          svgIcon="heroicons_outline:trash"
+                          class="!h-5 !w-5"
+                          aria-hidden="true"
+                        ></mat-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación PC -->
+        @if (total() > 0) {
+          <footer
+            class="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm dark:border-dark-400 sm:flex-row sm:px-5"
+          >
+            <p class="text-black dark:text-white">
+              Página <span class="font-medium">{{ page() }}</span> de {{ lastPage() }} ·
+              {{ total() }} alas
+            </p>
+            <div class="flex items-center gap-1">
+              <select
+                [ngModel]="perPage()"
+                (ngModelChange)="onPerPageChange($event)"
+                aria-label="Registros por página"
+                class="mr-2 rounded-lg border border-gray-200 bg-card px-2 py-1.5 text-sm text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:text-white dark:focus:border-primary-500"
+              >
+                @for (opt of perPageOptions; track opt) {
+                  <option [ngValue]="opt">{{ opt }} / pág.</option>
+                }
+              </select>
+              <button
+                type="button"
+                (click)="prevPage()"
+                [disabled]="!hasPrev()"
+                class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+              >
+                Anterior
+              </button>
+              <span
+                class="min-w-[2.5rem] rounded-lg bg-accent-500 px-3 py-1.5 text-center font-semibold tabular-nums text-white dark:bg-primary-500"
+                >{{ page() }}</span
+              >
+              <button
+                type="button"
+                (click)="nextPage()"
+                [disabled]="!hasNext()"
+                class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+              >
+                Siguiente
+              </button>
+            </div>
+          </footer>
+        }
+      </article>
+
+      <!-- ============ MÓVIL: LISTA (solo md:hidden) ============ -->
+      <div
+        class="overflow-hidden rounded-2xl border border-gray-200 bg-default dark:border-dark-400 md:hidden"
+      >
+        <ul role="list" class="divide-y divide-gray-100 dark:divide-dark-400">
+          @for (wing of wings(); track trackById($index, wing)) {
+            <li class="flex items-stretch">
+              <!-- Área principal: abre el detalle -->
+              <button
+                type="button"
+                (click)="openDetail(wing)"
+                class="flex min-h-[76px] min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-gray-100 dark:active:bg-dark-600 [-webkit-tap-highlight-color:transparent]"
+                [attr.aria-label]="'Ver detalle de ' + wing.name"
+              >
+                <!-- Avatar + punto de estatus -->
+                <span class="relative shrink-0">
+                  <span
+                    class="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-500/10 text-accent-700 dark:bg-primary-500/15 dark:text-primary-400"
+                    [class.opacity-50]="!wing.is_active"
+                  >
+                    <mat-icon svgIcon="heroicons_outline:squares-2x2" class="!h-6 !w-6"></mat-icon>
+                  </span>
+                  <span
+                    class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white dark:ring-dark-700"
+                    [class]="wing.is_active ? 'bg-success-500' : 'bg-gray-400 dark:bg-gray-500'"
+                    aria-hidden="true"
+                  ></span>
+                </span>
+
+                <!-- Texto -->
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-2">
+                    <span
+                      class="truncate text-sm font-semibold leading-5 text-black dark:text-white"
+                      [class.!text-gray-500]="!wing.is_active"
+                    >
+                      {{ wing.name }}
+                    </span>
+                    @if (!wing.is_active) {
+                      <span
+                        class="shrink-0 rounded-md bg-gray-100 px-1.5 py-px text-[11px] font-medium text-gray-600 dark:bg-dark-500 dark:text-gray-300"
+                      >
+                        Inactiva
+                      </span>
+                    }
+                  </span>
+
+                  <span
+                    class="mt-0.5 block truncate font-mono text-xs leading-5 text-black dark:text-white"
+                  >
+                    {{ wing.code }}
+                    @if (showCompanySelect() && companyName(wing.company_id); as cn) {
+                      · {{ cn }}
+                    }
+                  </span>
+
+                  <span class="mt-1 flex items-center gap-2 text-xs text-black dark:text-white">
+                    <span class="truncate">
+                      {{ wing.location_description || 'Sin ubicación' }}
+                    </span>
+
+                    <span
+                      class="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-500/10 px-1.5 py-px font-medium dark:bg-primary-500/15"
+                    >
+                      <mat-icon svgIcon="heroicons_outline:qr-code" class="!h-3 !w-3"></mat-icon>
+                      {{ wing.qr_points_count }}
+                    </span>
+                  </span>
+                </span>
+              </button>
+
+              <!-- Botón ⋮ -->
+              <button
+                type="button"
+                [disabled]="isBusy(wing.id)"
+                (click)="openActions(wing)"
+                class="flex w-12 shrink-0 items-center justify-center text-black active:bg-gray-100 disabled:opacity-40 dark:text-white dark:active:bg-dark-600 [-webkit-tap-highlight-color:transparent]"
+                [attr.aria-label]="'Acciones para ' + wing.name"
+                aria-haspopup="dialog"
+              >
+                @if (isBusy(wing.id)) {
+                  <mat-icon
+                    svgIcon="heroicons_outline:arrow-path"
+                    class="!h-5 !w-5 animate-spin"
+                  ></mat-icon>
+                } @else {
+                  <mat-icon
+                    svgIcon="heroicons_outline:ellipsis-vertical"
+                    class="!h-5 !w-5"
+                  ></mat-icon>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <!-- ============ MÓVIL: PAGINACIÓN (solo md:hidden) ============ -->
+      @if (total() > 0) {
+        <div
+          class="mt-3 flex flex-col items-center justify-between gap-3 border-t border-gray-200 pt-3 text-xs text-gray-600 dark:border-dark-400 dark:text-gray-300 sm:flex-row sm:text-sm md:hidden"
+        >
+          <span>
+            Mostrando <strong>{{ wings().length }}</strong> de <strong>{{ total() }}</strong> alas ·
+            Página <strong>{{ page() }}</strong> de
+            <strong>{{ lastPage() }}</strong>
+          </span>
+
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <select
+              [ngModel]="perPage()"
+              (ngModelChange)="onPerPageChange($event)"
+              aria-label="Registros por página"
+              class="h-9 rounded-xl border border-gray-200 bg-card px-3 text-sm text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500"
+            >
+              @for (opt of perPageOptions; track opt) {
+                <option [ngValue]="opt">{{ opt }} / pág.</option>
+              }
+            </select>
+
+            <button
+              type="button"
+              [disabled]="!hasPrev()"
+              (click)="prevPage()"
+              class="inline-flex h-9 items-center gap-1 rounded-xl border border-gray-200 px-3 font-medium transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-400 dark:hover:bg-dark-600"
+            >
+              <mat-icon svgIcon="heroicons_outline:chevron-left" class="!h-4 !w-4"></mat-icon>
+              <span>Anterior</span>
+            </button>
+            <button
+              type="button"
+              [disabled]="!hasNext()"
+              (click)="nextPage()"
+              class="inline-flex h-9 items-center gap-1 rounded-xl border border-gray-200 px-3 font-medium transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-dark-400 dark:hover:bg-dark-600"
+            >
+              <span>Siguiente</span>
+              <mat-icon svgIcon="heroicons_outline:chevron-right" class="!h-4 !w-4"></mat-icon>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<!-- ============ BOTTOM SHEET: ACCIONES (MÓVIL) ============ -->
+@if (sheetWing(); as sw) {
+  <div
+    class="fixed inset-0 z-50 md:hidden"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'Acciones para ' + sw.name"
+  >
+    <div class="sheet-backdrop absolute inset-0 bg-black/40" (click)="closeActions()"></div>
+
+    <div
+      class="sheet-panel absolute inset-x-0 bottom-0 rounded-t-2xl bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] text-black shadow-xl dark:bg-dark-700 dark:text-white"
+    >
+      <!-- Handle -->
+      <div class="flex justify-center pt-2.5">
+        <span class="h-1 w-9 rounded-full bg-accent-500 dark:bg-primary-500"></span>
+      </div>
+
+      <!-- Contexto -->
+      <div
+        class="flex items-center gap-3 border-b border-gray-100 px-5 pb-3 pt-2 dark:border-dark-400"
+      >
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-500/10 text-accent-700 dark:bg-primary-500/15 dark:text-primary-400"
+        >
+          <mat-icon svgIcon="heroicons_outline:squares-2x2" class="!h-5 !w-5"></mat-icon>
+        </span>
+        <div class="min-w-0">
+          <p class="truncate text-sm font-semibold">{{ sw.name }}</p>
+          <p class="truncate font-mono text-xs">
+            {{ sw.code }} · {{ sw.qr_points_count }} punto(s) QR
+          </p>
+        </div>
+      </div>
+
+      <!-- Acciones -->
+      <div class="py-1">
+        <button
+          type="button"
+          (click)="closeActions(); openDetail(sw)"
+          class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] active:bg-gray-100 dark:active:bg-dark-600"
+        >
+          <mat-icon svgIcon="heroicons_outline:eye" class="!h-5 !w-5"></mat-icon>
+          Ver detalle
+        </button>
+
+        <button
+          type="button"
+          (click)="closeActions(); openEdit(sw)"
+          class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] active:bg-gray-100 dark:active:bg-dark-600"
+        >
+          <mat-icon svgIcon="heroicons_outline:pencil-square" class="!h-5 !w-5"></mat-icon>
+          Editar ala
+        </button>
+
+        <button
+          type="button"
+          (click)="closeActions(); toggleStatus(sw)"
+          class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] font-medium active:bg-gray-100 dark:active:bg-dark-600"
+          [class]="
+            sw.is_active
+              ? 'text-warning-700 dark:text-warning-400'
+              : 'text-success-700 dark:text-success-400'
+          "
+        >
+          <mat-icon
+            [svgIcon]="
+              sw.is_active ? 'heroicons_outline:pause-circle' : 'heroicons_outline:play-circle'
+            "
+            class="!h-5 !w-5"
+          ></mat-icon>
+          {{ sw.is_active ? 'Desactivar ala' : 'Activar ala' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="closeActions(); askDelete(sw)"
+          class="flex h-[52px] w-full items-center gap-4 px-5 text-left text-[15px] font-medium text-danger-600 active:bg-danger-500/10 dark:text-danger-400"
+        >
+          <mat-icon svgIcon="heroicons_outline:trash" class="!h-5 !w-5"></mat-icon>
+          Eliminar ala
+        </button>
+      </div>
+
+      <!-- Cancelar -->
+      <div class="px-4 pt-1">
+        <button
+          type="button"
+          (click)="closeActions()"
+          class="h-12 w-full rounded-xl bg-gray-100 text-[15px] font-semibold text-gray-700 active:bg-gray-200 dark:bg-dark-600 dark:text-gray-200 dark:active:bg-dark-500"
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ============ MODAL: CREAR / EDITAR ============ -->
+@if (formOpen()) {
+  <wings-forms-modal
+    [wing]="editing()"
+    [companies]="companies()"
+    [defaultCompanyId]="companyFilter()"
+    (saved)="onSaved($event)"
+    (closed)="closeForm()"
+  />
+}
+
+<!-- ============ MODAL: ELIMINAR ============ -->
+@if (deleteTarget(); as target) {
+  <wings-delete-modal
+    [wing]="target"
+    [deleting]="deleting()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}
+
+<!-- ============ PANEL / MODAL: DETALLE ============ -->
+@if (detailWing(); as dw) {
+  <wings-details-modal
+    [wing]="dw"
+    [companyName]="companyName(dw.company_id)"
+    (closed)="closeDetail()"
+    (edit)="closeDetail(); openEdit($event)"
+  />
+}

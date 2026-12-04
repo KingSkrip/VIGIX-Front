@@ -1,0 +1,836 @@
+<section class="min-h-dvh w-full bg-card p-4 text-black dark:text-white sm:p-6 lg:p-8">
+  <div class="mx-auto max-w-screen-2xl space-y-4 md:space-y-6">
+    <!-- ============ ENCABEZADO ============ -->
+    <header class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h1
+            class="font-display text-lg font-semibold tracking-tight text-black dark:text-white md:text-3xl"
+          >
+            Sesiones
+          </h1>
+          <p class="mt-1 hidden max-w-xl text-black dark:text-white md:block">
+            Consulta las sesiones de tu personal y revoca el acceso cuando sea necesario.
+          </p>
+        </div>
+
+        <!-- Contador (solo móvil) -->
+        <span
+          class="shrink-0 rounded-full bg-accent-500/10 px-3 py-1 text-xs font-semibold tabular-nums text-accent-700 dark:bg-primary-500/15 dark:text-primary-400 md:hidden"
+        >
+          {{ total() }} {{ total() === 1 ? 'sesión' : 'sesiones' }}
+        </span>
+      </div>
+
+      <!-- Buscador (solo móvil) -->
+      <div class="relative min-w-0 md:hidden">
+        <mat-icon
+          svgIcon="heroicons_outline:magnifying-glass"
+          class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 text-gray-400"
+          aria-hidden="true"
+        ></mat-icon>
+        <input
+          type="search"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Buscar por usuario, IP o dispositivo"
+          class="h-11 w-full rounded-full border border-gray-200 bg-white pl-9 pr-3 text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:bg-dark-700 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+        />
+      </div>
+
+      <!-- ============ TABS NATIVOS MÓVIL (Estilo iOS Segmented) ============ -->
+      <nav
+        class="flex w-full items-center gap-1 overflow-x-auto rounded-3xl bg-default p-1 [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden"
+        aria-label="Filtrar por estado"
+      >
+        @for (o of statusOptions; track o.value) {
+          <button
+            type="button"
+            (click)="onStatusChange(o.value)"
+            [attr.aria-label]="o.label"
+            [attr.aria-pressed]="status() === o.value"
+            class="group inline-flex h-8 shrink-0 items-center justify-center overflow-hidden whitespace-nowrap rounded-3xl text-xs transition-[padding,background-color,color,box-shadow] duration-300 ease-out select-none active:scale-95"
+            [class]="
+              status() === o.value
+                ? 'bg-card px-3 text-accent-500 shadow-sm dark:text-white'
+                : 'px-2.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
+            "
+          >
+            <mat-icon
+              [svgIcon]="o.icon"
+              class="!h-6 !w-6 shrink-0 transition-transform duration-300 ease-out"
+              [class.scale-105]="status() === o.value"
+              aria-hidden="true"
+            ></mat-icon>
+
+            <!-- Nombre animado con max-width + opacidad sin truncar -->
+            <span
+              class="overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-out"
+              [class]="
+                status() === o.value ? 'ml-1.5 max-w-28 opacity-100' : 'ml-0 max-w-0 opacity-0'
+              "
+            >
+              {{ o.label }}
+            </span>
+          </button>
+        }
+      </nav>
+    </header>
+
+    <!-- ============ FILTROS (solo PC) ============ -->
+    <div
+      class="hidden items-center gap-3 rounded-xl border border-gray-200 bg-default p-4 dark:border-dark-400 md:grid md:grid-cols-[1fr_12rem_auto]"
+    >
+      <div class="relative">
+        <mat-icon
+          svgIcon="heroicons_outline:magnifying-glass"
+          class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 text-black dark:text-white"
+          aria-hidden="true"
+        ></mat-icon>
+        <input
+          type="search"
+          [ngModel]="search()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Buscar por usuario, correo, IP o dispositivo"
+          class="w-full rounded-lg border border-gray-200 bg-card py-2 pl-9 pr-3 text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+        />
+      </div>
+
+      <select
+        [ngModel]="status()"
+        (ngModelChange)="onStatusChange($event)"
+        aria-label="Estado"
+        class="w-full rounded-lg border border-gray-200 bg-card px-3 py-2 text-sm text-black focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+      >
+        @for (o of statusOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+
+      <button
+        type="button"
+        (click)="clearFilters()"
+        [disabled]="!search() && !status()"
+        class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+      >
+        <mat-icon
+          svgIcon="heroicons_outline:x-mark"
+          class="!h-4 !w-4"
+          aria-hidden="true"
+        ></mat-icon>
+        Limpiar
+      </button>
+    </div>
+
+    <!-- ============ ERROR ============ -->
+    @if (error()) {
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-500/30 bg-danger-500/10 px-4 py-3 text-sm text-danger-600 dark:text-danger-400"
+        role="alert"
+      >
+        <span class="flex items-center gap-2">
+          <mat-icon
+            svgIcon="heroicons_outline:exclamation-triangle"
+            class="!h-5 !w-5 shrink-0"
+            aria-hidden="true"
+          ></mat-icon>
+          {{ error() }}
+        </span>
+        <button type="button" (click)="load()" class="font-semibold underline">Reintentar</button>
+      </div>
+    }
+
+    <!-- ============ LISTADO ============ -->
+    <article
+      class="overflow-hidden rounded-xl border border-gray-200 bg-default dark:border-dark-400"
+    >
+      <!-- Skeleton (carga inicial) -->
+      @if (loading() && sessions().length === 0) {
+        <div class="divide-y divide-gray-100 dark:divide-dark-400">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <div class="flex animate-pulse items-center gap-4 p-4 sm:px-5">
+              <div class="h-11 w-11 shrink-0 rounded-full bg-gray-200 dark:bg-dark-500"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-3 w-1/3 rounded bg-gray-200 dark:bg-dark-500"></div>
+                <div class="h-3 w-2/3 rounded bg-gray-100 dark:bg-dark-600"></div>
+              </div>
+              <div class="h-6 w-16 rounded-full bg-gray-100 dark:bg-dark-600 sm:w-20"></div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Vacío -->
+      @else if (isEmpty() && !error()) {
+        <div class="flex flex-col items-center justify-center px-6 py-16 text-center">
+          <span
+            class="flex h-14 w-14 items-center justify-center rounded-full bg-accent-500/10 text-accent-700 dark:bg-primary-500/10 dark:text-primary-400"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:computer-desktop"
+              class="!h-7 !w-7"
+              aria-hidden="true"
+            ></mat-icon>
+          </span>
+          <h3 class="mt-4 text-base font-semibold text-black dark:text-white">No hay sesiones</h3>
+          <p class="mt-1 max-w-sm text-sm text-black dark:text-white">
+            Ajusta los filtros o intenta con otra búsqueda.
+          </p>
+          @if (search() || status()) {
+            <button
+              type="button"
+              (click)="clearFilters()"
+              class="mt-4 h-11 rounded-xl bg-accent-500 px-5 text-sm font-semibold text-white hover:bg-accent-600 dark:bg-primary-500 dark:hover:bg-primary-600"
+            >
+              Limpiar filtros
+            </button>
+          }
+        </div>
+      } @else {
+        <div
+          class="transition-opacity"
+          [class.opacity-50]="loading()"
+          [class.pointer-events-none]="loading()"
+        >
+          <!-- ======================= TABLA (md+) ======================= -->
+          <div class="hidden overflow-x-auto text-black dark:text-white md:block">
+            <table class="w-full min-w-[56rem] text-left text-sm">
+              <thead class="border-b border-gray-200 bg-card text-xs dark:border-dark-400">
+                <tr>
+                  <th class="px-5 py-2.5 font-medium">Usuario</th>
+                  <th class="px-5 py-2.5 font-medium">Dispositivo</th>
+                  <th class="px-5 py-2.5 font-medium">IP</th>
+                  <th class="px-5 py-2.5 font-medium">Inicio</th>
+                  <th class="px-5 py-2.5 font-medium">Última actividad</th>
+                  <th class="hidden px-5 py-2.5 font-medium xl:table-cell">Expira</th>
+                  <th class="px-5 py-2.5 font-medium">Estado</th>
+                  <th class="px-5 py-2.5 text-right font-medium">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 dark:divide-dark-400">
+                @for (s of sessions(); track s.id) {
+                  <tr
+                    class="cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-600"
+                    (click)="openDetail(s)"
+                  >
+                    <td class="px-5 py-3">
+                      <div class="flex items-center gap-3">
+                        <span
+                          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-500/50 text-xs font-semibold uppercase text-black dark:bg-primary-500/50 dark:text-white"
+                        >
+                          {{ s.user.name.charAt(0) }}
+                        </span>
+                        <div class="min-w-0">
+                          <p class="truncate font-medium">{{ s.user.name }}</p>
+                          <p class="truncate text-xs text-black dark:text-gray-300">
+                            {{ s.user.email }}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td class="px-5 py-3">
+                      <div class="flex max-w-[14rem] items-center gap-2">
+                        <mat-icon
+                          svgIcon="heroicons_outline:device-phone-mobile"
+                          class="!h-4 !w-4 shrink-0"
+                          aria-hidden="true"
+                        ></mat-icon>
+                        <span class="truncate" [title]="s.user_agent ?? ''">
+                          {{ s.device?.name ?? 'Sin dispositivo' }}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td class="px-5 py-3 tabular-nums">{{ s.ip_address ?? '—' }}</td>
+
+                    <td class="whitespace-nowrap px-5 py-3 tabular-nums">
+                      {{ s.started_at ? (s.started_at | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                    </td>
+
+                    <td class="whitespace-nowrap px-5 py-3 tabular-nums">
+                      {{
+                        s.last_activity_at ? (s.last_activity_at | date: 'dd/MM/yyyy HH:mm') : '—'
+                      }}
+                    </td>
+
+                    <td class="hidden whitespace-nowrap px-5 py-3 tabular-nums xl:table-cell">
+                      {{ s.expires_at ? (s.expires_at | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                    </td>
+
+                    <td class="px-5 py-3">
+                      <div class="flex flex-col items-start gap-1">
+                        <span
+                          class="rounded-full px-2 py-0.5 text-xs font-medium"
+                          [class]="
+                            s.status === 'active'
+                              ? 'bg-success-500/20 text-black dark:text-white'
+                              : s.status === 'expired'
+                                ? 'bg-warning-500/20 text-black dark:text-white'
+                                : s.status === 'revoked'
+                                  ? 'bg-danger-500/15 text-danger-600 dark:text-danger-400'
+                                  : 'bg-gray-200 text-gray-600 dark:bg-dark-500 dark:text-gray-300'
+                          "
+                        >
+                          {{ statusLabel(s.status) }}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td class="px-5 py-3">
+                      <div class="flex justify-end">
+                        @if (canRevoke(s)) {
+                          <button
+                            type="button"
+                            title="Revocar sesión"
+                            (click)="$event.stopPropagation(); askRevoke(s)"
+                            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-danger-600 hover:bg-danger-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-500 dark:text-danger-400"
+                          >
+                            <mat-icon
+                              svgIcon="heroicons_outline:no-symbol"
+                              class="!h-5 !w-5"
+                              aria-hidden="true"
+                            ></mat-icon>
+                            Revocar
+                          </button>
+                        } @else {
+                          <span class="px-3 py-1.5 text-gray-400">—</span>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- ======================= LISTA (móvil) ======================= -->
+<ul role="list" class="md:hidden">
+  @for (s of sessions(); track s.id) {
+    <li class="border-b border-gray-100 last:border-0 dark:border-dark-400">
+      <div
+        class="flex cursor-pointer items-center gap-3 px-4 py-3 active:bg-gray-50 dark:active:bg-dark-600"
+        (click)="openDetail(s)"
+      >
+        <!-- Avatar con punto de estado -->
+        <span class="relative shrink-0">
+          <span
+            class="flex h-11 w-11 items-center justify-center rounded-full bg-accent-500/10 text-sm font-semibold uppercase text-accent-700 dark:bg-primary-500/15 dark:text-primary-400"
+            [class.opacity-50]="s.status !== 'active'"
+          >
+            {{ s.user.name.charAt(0) }}
+          </span>
+          <span
+            class="absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white dark:ring-dark-700"
+            [class]="
+              s.status === 'active'
+                ? 'bg-success-500'
+                : s.status === 'expired'
+                  ? 'bg-warning-500'
+                  : s.status === 'revoked'
+                    ? 'bg-danger-500'
+                    : 'bg-gray-400 dark:bg-gray-500'
+            "
+            aria-hidden="true"
+          ></span>
+        </span>
+
+        <!-- Nombre + email -->
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium leading-5">{{ s.user.name }}</p>
+          <p class="truncate text-xs leading-5">{{ s.user.email }}</p>
+        </div>
+
+        <!-- Badge + acción -->
+        <div class="flex shrink-0 items-center gap-2">
+          <span
+            class="rounded-md px-1.5 py-px text-xs font-medium"
+            [class]="
+              s.status === 'active'
+                ? 'bg-success-500/20 text-black dark:text-white'
+                : s.status === 'expired'
+                  ? 'bg-warning-500/20 text-black dark:text-white'
+                  : s.status === 'revoked'
+                    ? 'bg-danger-500/15 text-danger-600 dark:text-danger-400'
+                    : 'bg-gray-100 text-gray-600 dark:bg-dark-500 dark:text-gray-300'
+            "
+          >
+            {{ statusLabel(s.status) }}
+          </span>
+
+          @if (canRevoke(s)) {
+            <button
+              type="button"
+              aria-label="Revocar sesión"
+              (click)="$event.stopPropagation(); askRevoke(s)"
+              class="flex h-9 w-9 select-none items-center justify-center rounded-full bg-danger-500/[0.08] text-danger-600/90 transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 active:bg-danger-500/15 dark:bg-danger-400/10 dark:text-danger-400 dark:active:bg-danger-400/20 [-webkit-tap-highlight-color:transparent]"
+            >
+              <mat-icon
+                svgIcon="heroicons_outline:no-symbol"
+                class="!h-[18px] !w-[18px]"
+                aria-hidden="true"
+              ></mat-icon>
+            </button>
+          }
+        </div>
+      </div>
+    </li>
+  }
+</ul>
+        </div>
+      }
+
+      <!-- ============ PAGINACIÓN ============ -->
+      @if (total() > 0) {
+        <!-- Móvil: barra compacta -->
+        <footer
+          class="flex items-center justify-between gap-2 border-t border-gray-200 px-3 py-2 dark:border-dark-400 md:hidden"
+        >
+          <button
+            type="button"
+            (click)="prev()"
+            [disabled]="!hasPrev() || loading()"
+            aria-label="Página anterior"
+            class="flex h-11 w-11 items-center justify-center rounded-full text-gray-700 active:bg-gray-100 disabled:opacity-30 dark:text-gray-200 dark:active:bg-dark-600"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:chevron-left"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+          </button>
+
+          <p class="text-xs tabular-nums">
+            Página <span class="font-semibold">{{ page() }}</span> de {{ lastPage() }}
+          </p>
+
+          <button
+            type="button"
+            (click)="next()"
+            [disabled]="!hasNext() || loading()"
+            aria-label="Página siguiente"
+            class="flex h-11 w-11 items-center justify-center rounded-full text-gray-700 active:bg-gray-100 disabled:opacity-30 dark:text-gray-200 dark:active:bg-dark-600"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:chevron-right"
+              class="!h-5 !w-5"
+              aria-hidden="true"
+            ></mat-icon>
+          </button>
+        </footer>
+
+        <!-- PC: paginación completa -->
+        <footer
+          class="hidden items-center justify-between gap-3 border-t border-gray-200 px-5 py-3 text-sm dark:border-dark-400 md:flex"
+        >
+          <div class="flex items-center gap-3">
+            <p>
+              Página <span class="font-medium">{{ page() }}</span> de {{ lastPage() }} ·
+              {{ total() }} sesiones
+            </p>
+
+            <select
+              [ngModel]="perPage()"
+              (ngModelChange)="onPerPageChange($event)"
+              aria-label="Registros por página"
+              class="rounded-lg border border-gray-200 bg-card px-2.5 py-1.5 text-sm text-black focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+            >
+              @for (n of perPageOptions; track n) {
+                <option [ngValue]="n">{{ n }} / pág.</option>
+              }
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              (click)="goTo(1)"
+              [disabled]="!hasPrev() || loading()"
+              class="rounded-lg px-2.5 py-1.5 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-gray-300 dark:hover:bg-dark-500"
+            >
+              «
+            </button>
+            <button
+              type="button"
+              (click)="prev()"
+              [disabled]="!hasPrev() || loading()"
+              class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+            >
+              Anterior
+            </button>
+            <span
+              class="min-w-[2.5rem] rounded-lg bg-accent-500 px-3 py-1.5 text-center font-semibold tabular-nums text-white dark:bg-primary-500"
+              >{{ page() }}</span
+            >
+            <button
+              type="button"
+              (click)="next()"
+              [disabled]="!hasNext() || loading()"
+              class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+            >
+              Siguiente
+            </button>
+            <button
+              type="button"
+              (click)="goTo(lastPage())"
+              [disabled]="!hasNext() || loading()"
+              class="rounded-lg px-2.5 py-1.5 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-gray-300 dark:hover:bg-dark-500"
+            >
+              »
+            </button>
+          </div>
+        </footer>
+      }
+    </article>
+  </div>
+</section>
+
+<!-- ============ DETALLE: bottom sheet (móvil) / drawer (PC) ============ -->
+@if (detail(); as d) {
+  <div class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" (click)="closeDetail()"></div>
+
+  <aside
+    class="fixed inset-x-0 bottom-0 z-[45] flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-default text-black shadow-2xl dark:text-white sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:max-w-lg sm:rounded-none"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'Detalle de sesión de ' + d.user.name"
+  >
+    <!-- Handle (solo móvil) -->
+    <div class="flex justify-center pt-2.5 sm:hidden">
+      <span class="h-1 w-9 rounded-full bg-accent-500 dark:bg-primary-500"></span>
+    </div>
+
+    <!-- Header -->
+    <header
+      class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-dark-400 sm:px-6 sm:py-4"
+    >
+      <h2 class="text-sm font-semibold md:text-lg">Detalle de la sesión</h2>
+
+      <button
+        type="button"
+        (click)="closeDetail()"
+        class="hidden rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-500 md:block"
+        aria-label="Cerrar"
+      >
+        <mat-icon
+          svgIcon="heroicons_outline:x-mark"
+          class="!h-5 !w-5"
+          aria-hidden="true"
+        ></mat-icon>
+      </button>
+    </header>
+
+    <!-- Body -->
+    <div class="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+      <!-- Usuario + estado -->
+      <div class="flex items-start gap-3">
+        <span
+          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-500/50 text-lg font-semibold uppercase text-black dark:bg-primary-500/50 dark:text-white"
+        >
+          {{ d.user.name.charAt(0) }}
+        </span>
+
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold md:text-base">{{ d.user.name }}</p>
+          <p class="truncate text-xs md:text-sm">{{ d.user.email }}</p>
+
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            <span
+              class="rounded-full px-2 py-0.5 text-xs font-medium"
+              [class]="
+                d.status === 'active'
+                  ? 'bg-success-500/20 text-black dark:text-white'
+                  : d.status === 'expired'
+                    ? 'bg-warning-500/20 text-black dark:text-white'
+                    : d.status === 'revoked'
+                      ? 'bg-danger-500/15 text-danger-600 dark:text-danger-400'
+                      : 'bg-gray-200 text-gray-600 dark:bg-dark-500 dark:text-gray-300'
+              "
+            >
+              {{ statusLabel(d.status) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Motivo de cierre -->
+      @if (d.termination_reason) {
+        <section>
+          <h3 class="mb-2 text-xs font-medium">Motivo</h3>
+          <div
+            class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm dark:border-dark-400 dark:bg-dark-600"
+          >
+            {{ d.termination_reason }}
+          </div>
+        </section>
+      }
+
+      <!-- Información -->
+      <dl class="grid grid-cols-2 gap-x-2 gap-y-2 sm:gap-3">
+        <div class="col-span-2 min-w-0">
+          <dt class="mb-1 text-xs font-medium md:text-sm">Dispositivo</dt>
+          <dd
+            class="flex items-center gap-2 truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+          >
+            <mat-icon
+              svgIcon="heroicons_outline:device-phone-mobile"
+              class="!h-4 !w-4 shrink-0"
+              aria-hidden="true"
+            ></mat-icon>
+            <span class="truncate">{{ d.device?.name ?? 'Sin dispositivo' }}</span>
+          </dd>
+        </div>
+
+        <div class="col-span-2 min-w-0">
+          <dt class="mb-1 text-xs font-medium md:text-sm">Dirección IP</dt>
+          <dd
+            class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 font-mono text-xs font-medium tabular-nums dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+          >
+            {{ d.ip_address || '—' }}
+          </dd>
+        </div>
+
+        <div class="min-w-0">
+          <dt class="mb-1 text-xs font-medium md:text-sm">Inicio</dt>
+          <dd
+            class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium tabular-nums dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+          >
+            {{ d.started_at ? (d.started_at | date: 'dd/MM/yy HH:mm') : '—' }}
+          </dd>
+        </div>
+
+        <div class="min-w-0">
+          <dt class="mb-1 text-xs font-medium md:text-sm">Última actividad</dt>
+          <dd
+            class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium tabular-nums dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+          >
+            {{ d.last_activity_at ? (d.last_activity_at | date: 'dd/MM/yy HH:mm') : '—' }}
+          </dd>
+        </div>
+
+        <div class="col-span-2 min-w-0">
+          <dt class="mb-1 text-xs font-medium md:text-sm">Expira</dt>
+          <dd
+            class="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium tabular-nums dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+          >
+            {{ d.expires_at ? (d.expires_at | date: 'dd/MM/yy HH:mm') : '—' }}
+          </dd>
+        </div>
+
+        <div class="col-span-2 min-w-0">
+          <dt class="mb-1 text-xs font-medium md:text-sm">User agent</dt>
+          <dd
+            class="break-all rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 font-mono text-xs dark:border-dark-400 dark:bg-dark-600 sm:px-3"
+          >
+            {{ d.user_agent || '—' }}
+          </dd>
+        </div>
+      </dl>
+
+      <!-- Historial -->
+      <details class="group rounded-lg border border-gray-200 dark:border-dark-400" open>
+        <summary
+          class="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-xs font-medium md:text-sm"
+        >
+          <span>Historial</span>
+          <mat-icon
+            svgIcon="heroicons_outline:chevron-down"
+            class="!h-4 !w-4 text-gray-500 transition-transform duration-200 group-open:rotate-180 dark:text-gray-400"
+            aria-hidden="true"
+          ></mat-icon>
+        </summary>
+
+        <div class="border-t border-gray-200 p-3 dark:border-dark-400">
+          <ol class="relative space-y-3 pl-4 text-sm">
+            @if (d.started_at) {
+              <li class="relative">
+                <span class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-gray-400"></span>
+                <p class="text-xs font-medium md:text-sm">Sesión iniciada</p>
+                <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+                  {{ d.started_at | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
+              </li>
+            }
+
+            @if (d.last_activity_at) {
+              <li class="relative">
+                <span
+                  class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-accent-500 dark:bg-primary-500"
+                ></span>
+                <p class="text-xs font-medium md:text-sm">Última actividad</p>
+                <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+                  {{ d.last_activity_at | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
+              </li>
+            }
+
+            @if (d.expires_at) {
+              <li class="relative">
+                <span
+                  class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-warning-500"
+                ></span>
+                <p class="text-xs font-medium md:text-sm">
+                  {{ d.status === 'active' ? 'Expira' : 'Expiración programada' }}
+                </p>
+                <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+                  {{ d.expires_at | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
+              </li>
+            }
+
+            @if (d.status === 'revoked' || d.status === 'closed') {
+              <li class="relative">
+                <span
+                  class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full"
+                  [class]="d.status === 'revoked' ? 'bg-danger-500' : 'bg-gray-400'"
+                ></span>
+                <p class="text-xs font-medium md:text-sm">{{ statusLabel(d.status) }}</p>
+                @if (d.termination_reason) {
+                  <p class="text-xs text-gray-500 dark:text-gray-300">{{ d.termination_reason }}</p>
+                }
+              </li>
+            }
+          </ol>
+        </div>
+      </details>
+    </div>
+
+    <!-- Footer de acciones -->
+    <footer
+      class="flex gap-2 border-t border-gray-200 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-dark-400 sm:px-6"
+    >
+      <button
+        type="button"
+        (click)="closeDetail()"
+        class="h-11 flex-1 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-500"
+      >
+        Cerrar
+      </button>
+
+      @if (canRevoke(d)) {
+        <button
+          type="button"
+          (click)="askRevoke(d)"
+          class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-danger-500 px-4 text-sm font-semibold text-white hover:bg-danger-600"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:no-symbol"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+          Revocar sesión
+        </button>
+      }
+    </footer>
+  </aside>
+}
+
+<!-- ============ REVOCAR: bottom sheet (móvil) / modal (PC) ============ -->
+@if (revokeTarget(); as t) {
+  <div
+    class="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="revoke-title"
+  >
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-black/40" (click)="cancelRevoke()"></div>
+
+    <!-- Panel -->
+    <div
+      class="relative w-full rounded-t-2xl bg-default text-black shadow-xl dark:text-white md:max-w-md md:rounded-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-0"
+    >
+      <!-- Handle (solo móvil) -->
+      <div class="flex justify-center pt-2.5 md:hidden">
+        <span class="h-1 w-9 rounded-full bg-accent-500 dark:bg-primary-500"></span>
+      </div>
+
+      <div class="flex items-start gap-3 px-5 pb-3 pt-3 md:pt-5">
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-500/10 text-danger-600 dark:text-danger-400"
+        >
+          <mat-icon
+            svgIcon="heroicons_outline:no-symbol"
+            class="!h-5 !w-5"
+            aria-hidden="true"
+          ></mat-icon>
+        </span>
+        <div class="min-w-0">
+          <h2 id="revoke-title" class="text-base font-semibold">Revocar sesión</h2>
+          <p class="mt-1 text-sm">
+            Se cerrará el acceso de
+            <span class="font-semibold">{{ t.user.name }}</span>
+            @if (t.device?.name) {
+              en <span class="font-semibold">{{ t.device?.name }}</span>
+            }
+            . Tendrá que iniciar sesión de nuevo.
+          </p>
+        </div>
+      </div>
+
+      <div class="px-5 pb-4">
+        <label class="block">
+          <span class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+            Motivo (opcional)
+          </span>
+          <textarea
+            rows="3"
+            maxlength="255"
+            [ngModel]="revokeReason()"
+            (ngModelChange)="revokeReason.set($event)"
+            [disabled]="revoking()"
+            placeholder="Ej. Dispositivo perdido"
+            class="w-full resize-none rounded-lg border border-gray-200 bg-card px-3 py-2 text-sm text-black placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 disabled:opacity-60 dark:border-dark-400 dark:text-white dark:focus:border-primary-500 dark:focus:ring-primary-500/20"
+          ></textarea>
+        </label>
+      </div>
+
+      <div class="flex flex-col-reverse gap-2 px-4 pb-3 md:flex-row md:justify-end md:px-5 md:pb-5">
+        <button
+          type="button"
+          (click)="cancelRevoke()"
+          [disabled]="revoking()"
+          class="h-12 rounded-xl bg-gray-100 px-5 text-[15px] font-semibold text-gray-700 active:bg-gray-200 disabled:opacity-40 dark:bg-dark-600 dark:text-gray-200 dark:active:bg-dark-500 md:h-10 md:text-sm md:hover:bg-gray-200 dark:md:hover:bg-dark-500"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmRevoke()"
+          [disabled]="revoking()"
+          class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-danger-500 px-5 text-[15px] font-semibold text-white hover:bg-danger-600 disabled:opacity-60 md:h-10 md:text-sm"
+        >
+          @if (revoking()) {
+            <mat-icon
+              svgIcon="heroicons_outline:arrow-path"
+              class="!h-5 !w-5 animate-spin"
+              aria-hidden="true"
+            ></mat-icon>
+            Revocando…
+          } @else {
+            Revocar sesión
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ============ TOAST ============ -->
+@if (toast(); as t) {
+  <div
+    class="pointer-events-none fixed inset-x-4 bottom-4 z-[70] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end pb-[env(safe-area-inset-bottom)]"
+    role="status"
+    aria-live="polite"
+  >
+    <div
+      class="pointer-events-auto flex items-center gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-white dark:text-black"
+    >
+      <span
+        class="h-2 w-2 shrink-0 rounded-full"
+        [class]="t.type === 'success' ? 'bg-success-500' : 'bg-danger-500'"
+      ></span>
+      {{ t.text }}
+    </div>
+  </div>
+}

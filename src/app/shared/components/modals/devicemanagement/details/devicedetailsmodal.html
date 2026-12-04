@@ -1,0 +1,435 @@
+@let d = detail() ?? device();
+<div class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" (click)="closeDetail()"></div>
+
+<aside
+  class="fixed inset-x-0 bottom-0 z-50 flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-default text-black shadow-2xl dark:text-white sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:max-w-lg sm:rounded-none"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'Detalle de ' + deviceTitle(d)"
+>
+  <!-- Handle (solo móvil) -->
+  <div class="flex justify-center pt-2.5 sm:hidden">
+    <span class="h-1 w-9 rounded-full bg-accent-500 dark:bg-primary-500"></span>
+  </div>
+
+  <!-- Header -->
+  <header
+    class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-dark-400 sm:px-6 sm:py-4"
+  >
+    <h2 class="text-sm font-semibold text-black dark:text-white md:text-lg">
+      Detalle del dispositivo
+    </h2>
+
+    <button
+      type="button"
+      (click)="closeDetail()"
+      [disabled]="busy()"
+      class="hidden rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40 dark:text-gray-400 dark:hover:bg-dark-500 md:block"
+      aria-label="Cerrar"
+    >
+      <mat-icon svgIcon="heroicons_outline:x-mark" class="!h-5 !w-5" aria-hidden="true"></mat-icon>
+    </button>
+  </header>
+
+  <!-- Body -->
+  <div class="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+    @if (error()) {
+      <div
+        class="rounded-lg border border-danger-500/30 bg-danger-500/10 px-3 py-2 text-xs text-danger-700 dark:text-danger-400"
+      >
+        {{ error() }}
+      </div>
+    }
+
+    <!-- Encabezado del dispositivo -->
+    <div class="flex items-start gap-3">
+      <span
+        class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-500/50 text-accent-800 dark:bg-primary-500/15 dark:text-primary-400"
+      >
+        @if (d.device_type === 'desktop') {
+          <mat-icon
+            svgIcon="heroicons_outline:computer-desktop"
+            class="!h-6 !w-6"
+            aria-hidden="true"
+          ></mat-icon>
+        } @else {
+          <mat-icon
+            svgIcon="heroicons_outline:device-phone-mobile"
+            class="!h-6 !w-6"
+            aria-hidden="true"
+          ></mat-icon>
+        }
+      </span>
+
+      <div class="min-w-0 flex-1 text-black dark:text-white">
+        <p class="truncate text-sm font-semibold md:text-base">{{ deviceTitle(d) }}</p>
+        <!-- <p class="truncate text-xs md:text-sm">
+          ID {{ d.id }} · <span class="font-mono">{{ d.uuid }}</span>
+        </p> -->
+
+        <div class="mt-1.5 flex flex-wrap gap-1.5">
+          <span
+            class="rounded-full px-2 py-0.5 text-xs font-medium"
+            [class]="statusClass(d.status)"
+          >
+            {{ statusLabel(d.status) }}
+          </span>
+
+          @if (d.device_type) {
+            <span
+              class="rounded-full bg-secondary-500/50 px-2 py-0.5 text-xs font-medium capitalize text-black dark:bg-secondary-500/10 dark:text-secondary-300"
+            >
+              {{ d.device_type }}
+            </span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <!-- Usuario asignado -->
+      <section class="flex min-w-0 flex-col">
+        <h3 class="mb-2 text-xs font-medium">Usuario asignado</h3>
+        <div class="flex-1 rounded-lg border border-gray-200 p-3 dark:border-dark-400">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium">{{ d.owner.name }}</p>
+              <p class="truncate text-xs">{{ d.owner.email }}</p>
+              @if (d.owner.company_name) {
+                <p class="truncate text-xs">{{ d.owner.company_name }}</p>
+              }
+            </div>
+
+            @if (d.owner.is_active) {
+              <span
+                class="shrink-0 rounded-full bg-success-500/50 px-2 py-0.5 text-xs font-medium text-success-800 dark:text-success-400"
+              >
+                Activo
+              </span>
+            } @else {
+              <span
+                class="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-500 dark:text-gray-300"
+              >
+                Inactivo
+              </span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Passkeys -->
+      <section class="flex min-w-0 flex-col">
+        <h3 class="mb-2 text-xs font-medium">Passkeys</h3>
+
+        @if (drawerLoading()) {
+          <div class="h-20 flex-1 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-600"></div>
+        } @else if (detail(); as full) {
+          <ul class="flex-1 space-y-2">
+            @for (c of full.credentials; track c.id) {
+              <li class="rounded-lg border border-gray-200 p-3 dark:border-dark-400">
+                <div class="flex items-start justify-between gap-2">
+                  <p class="min-w-0 flex-1 truncate text-sm font-medium">
+                    {{ c.name || 'Passkey #' + c.id }}
+                  </p>
+
+                  @if (c.is_active) {
+                    <span
+                      class="shrink-0 rounded-full bg-success-500/50 px-2 py-0.5 text-xs font-medium text-success-800 dark:text-success-400"
+                    >
+                      Activa
+                    </span>
+                  } @else {
+                    <span
+                      class="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-500 dark:text-gray-300"
+                    >
+                      Inactiva
+                    </span>
+                  }
+                </div>
+
+                <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  @for (t of c.transports; track t) {
+                    <span
+                      class="rounded bg-secondary-500/50 px-1.5 py-0.5 font-medium text-black dark:bg-secondary-500/10 dark:text-secondary-300"
+                    >
+                      {{ t }}
+                    </span>
+                  }
+                  <span>
+                    · Último uso:
+                    {{ c.last_used_at ? (c.last_used_at | date: 'dd/MM/yy HH:mm') : 'nunca' }}
+                  </span>
+                </div>
+              </li>
+            } @empty {
+              <li
+                class="flex h-full min-h-[4.75rem] items-center justify-center rounded-lg border border-dashed border-gray-200 p-3 text-center text-xs text-gray-500 dark:border-dark-400 dark:text-gray-400"
+              >
+                Sin passkeys registradas.
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+    <!-- Información técnica -->
+    <dl class="grid grid-cols-2 gap-x-2 gap-y-2 text-black dark:text-white sm:grid-cols-2 sm:gap-3">
+      <div class="min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">Marca / modelo</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.brand || '—' }} {{ d.model }}
+        </dd>
+      </div>
+
+      <div class="min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">Sistema</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.operating_system || '—' }} {{ d.os_version }}
+        </dd>
+      </div>
+
+      <div class="min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">Navegador</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.browser || '—' }} {{ d.browser_version }}
+        </dd>
+      </div>
+
+      <div class="min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">Plataforma</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.platform || '—' }}
+        </dd>
+      </div>
+
+      <div class="min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">Versión app</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.app_version || '—' }}
+        </dd>
+      </div>
+
+      <div class="min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">Última IP</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 font-mono text-xs font-medium tabular-nums dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.last_ip || '—' }}
+        </dd>
+      </div>
+
+      <div class="col-span-2 min-w-0">
+        <dt class="mb-1 text-xs font-medium md:text-sm">IP de registro</dt>
+        <dd
+          class="truncate rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 font-mono text-xs font-medium tabular-nums dark:border-dark-400 dark:bg-dark-600 sm:px-3 sm:text-sm"
+        >
+          {{ d.registration_ip || '—' }}
+        </dd>
+      </div>
+    </dl>
+
+    <!-- Historial -->
+    <details class="group rounded-lg border border-gray-200 dark:border-dark-400">
+      <summary
+        class="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-xs font-medium text-black dark:text-white md:text-sm"
+      >
+        <span>Historial</span>
+        <mat-icon
+          svgIcon="heroicons_outline:chevron-down"
+          class="!h-4 !w-4 text-gray-500 transition-transform duration-200 group-open:rotate-180 dark:text-gray-400"
+          aria-hidden="true"
+        ></mat-icon>
+      </summary>
+
+      <div class="border-t border-gray-200 p-3 dark:border-dark-400">
+        <ol class="relative space-y-3 pl-4 text-sm">
+          <li class="relative">
+            <span class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-gray-400"></span>
+            <p class="text-xs font-medium md:text-sm">Registrado</p>
+            <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+              {{ d.created_at | date: 'dd/MM/yyyy HH:mm' }}
+            </p>
+          </li>
+
+          @if (d.approved_at) {
+            <li class="relative">
+              <span class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-success-500"></span>
+              <p class="text-xs font-medium md:text-sm">
+                Aprobado
+                @if (d.approved_by) {
+                  <span class="font-normal text-gray-500 dark:text-gray-300"
+                    >por {{ d.approved_by.name }}</span
+                  >
+                }
+              </p>
+              <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+                {{ d.approved_at | date: 'dd/MM/yyyy HH:mm' }}
+              </p>
+            </li>
+          }
+
+          @if (d.revoked_at) {
+            <li class="relative">
+              <span class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-danger-500"></span>
+              <p class="text-xs font-medium md:text-sm">Revocado</p>
+              <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+                {{ d.revoked_at | date: 'dd/MM/yyyy HH:mm' }}
+              </p>
+            </li>
+          }
+
+          @if (d.last_seen_at) {
+            <li class="relative">
+              <span
+                class="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full bg-accent-500 dark:bg-primary-500"
+              ></span>
+              <p class="text-xs font-medium md:text-sm">Última actividad</p>
+              <p class="text-xs tabular-nums text-gray-500 dark:text-gray-300">
+                {{ d.last_seen_at | date: 'dd/MM/yyyy HH:mm' }}
+              </p>
+            </li>
+          }
+        </ol>
+      </div>
+    </details>
+
+    @if (drawerLoading()) {
+      <div class="space-y-2">
+        @for (i of [1, 2]; track i) {
+          <div class="h-20 animate-pulse rounded-lg bg-gray-100 dark:bg-dark-600"></div>
+        }
+      </div>
+    } @else if (detail(); as full) {
+      <!-- Intentos de login -->
+      <details class="group rounded-lg border border-gray-200 dark:border-dark-400">
+        <summary
+          class="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-xs font-medium text-black dark:text-white md:text-sm"
+        >
+          <span class="flex items-center gap-2">
+            <span>Intentos de acceso recientes</span>
+            <span
+              class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-600 dark:text-gray-300"
+            >
+              {{ full.recent_attempts.length }}
+            </span>
+          </span>
+          <mat-icon
+            svgIcon="heroicons_outline:chevron-down"
+            class="!h-4 !w-4 text-gray-500 transition-transform duration-200 group-open:rotate-180 dark:text-gray-400"
+            aria-hidden="true"
+          ></mat-icon>
+        </summary>
+
+        <ul
+          class="divide-y divide-gray-100 border-t border-gray-200 dark:divide-dark-400 dark:border-dark-400"
+        >
+          @for (a of full.recent_attempts; track a.id) {
+            <li class="flex items-start gap-3 p-3 text-sm">
+              <span
+                class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                [class]="a.successful ? 'bg-success-500' : 'bg-danger-500'"
+              ></span>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center justify-between gap-x-2">
+                  <p class="text-xs font-medium md:text-sm">
+                    {{ a.successful ? 'Exitoso' : 'Fallido' }}
+                    <span class="font-normal">· {{ a.method }}</span>
+                  </p>
+                  <span class="text-xs tabular-nums">
+                    {{ a.attempted_at | date: 'dd/MM/yy HH:mm' }}
+                  </span>
+                </div>
+
+                @if (!a.successful && a.failure_reason) {
+                  <p class="text-xs text-danger-600 dark:text-danger-400">
+                    {{ a.failure_reason }}
+                  </p>
+                }
+
+                @if (a.ip_address) {
+                  <p class="font-mono text-xs">{{ a.ip_address }}</p>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="p-5 text-center text-sm text-gray-500 dark:text-gray-400">
+              Sin intentos registrados.
+            </li>
+          }
+        </ul>
+      </details>
+
+      <!-- Metadata -->
+      <!-- @if (full.metadata) {
+        <details class="group rounded-lg border border-gray-200 dark:border-dark-400">
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-xs font-medium md:text-sm"
+          >
+            Metadata técnica
+            <mat-icon
+              svgIcon="heroicons_outline:chevron-down"
+              class="!h-4 !w-4 transition group-open:rotate-180"
+              aria-hidden="true"
+            ></mat-icon>
+          </summary>
+          <pre
+            class="max-h-64 overflow-auto border-t border-gray-200 bg-gray-50 p-3 text-xs dark:border-dark-400 dark:bg-dark-600"
+            >{{ full.metadata | json }}</pre>
+        </details>
+      } -->
+    }
+  </div>
+
+  <!-- Footer de acciones -->
+  <footer
+    class="flex gap-2 border-t border-gray-200 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-dark-400 sm:px-6"
+  >
+    @if (d.status === 'pending') {
+      <button
+        type="button"
+        (click)="askReason(d, 'reject')"
+        [disabled]="busy()"
+        class="h-11 flex-1 rounded-lg border border-danger-500/30 px-4 text-sm font-semibold text-danger-600 hover:bg-danger-500/10 disabled:opacity-40 dark:text-danger-400"
+      >
+        Rechazar
+      </button>
+    }
+    @if (d.status === 'approved') {
+      <button
+        type="button"
+        (click)="askReason(d, 'revoke')"
+        [disabled]="busy()"
+        class="h-11 flex-1 rounded-lg border border-danger-500/30 px-4 text-sm font-semibold text-danger-600 hover:bg-danger-500/10 disabled:opacity-40 dark:text-danger-400"
+      >
+        Revocar acceso
+      </button>
+    }
+    @if (d.status !== 'approved') {
+      <button
+        type="button"
+        (click)="approve(d)"
+        [disabled]="busy()"
+        class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent-500 px-4 text-sm font-semibold text-white hover:bg-accent-600 disabled:opacity-60 dark:bg-primary-500 dark:hover:bg-primary-600"
+      >
+        @if (busy()) {
+          <mat-icon
+            svgIcon="heroicons_outline:arrow-path"
+            class="!h-4 !w-4 animate-spin"
+            aria-hidden="true"
+          ></mat-icon>
+        }
+        {{ d.status === 'pending' ? 'Aprobar' : 'Re-aprobar' }}
+      </button>
+    }
+  </footer>
+</aside>

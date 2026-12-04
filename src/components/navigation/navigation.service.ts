@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { NavigationItem } from './navigation.types';
 import { RoleEnum, SubRoleEnum } from '../../app/core/roles/dataroles';
-import { menuAccesos, menuAdmin, menuAgentes, menuAlmacen, menuClientes, menuColaborador, menuColaborador_Contraloria, menuColaborador_Coordinador, menuColaborador_Gerente, menuCompras, menuJacobo, menuJaime, menuJefe, menuProvedores, menuRh, menuSabu, menuSecurity, menuSuAdmin, menuSuAdmin_Admin, menuSuAdmin_Direccion, menuVentas } from './dataroles/data';
+import { menuAdmin, menuGuardia, menuJefe, menuSuperadmin, menuSupervisor } from './dataroles/data';
 
 @Injectable({ providedIn: 'root' })
 export class NavigationService {
@@ -171,107 +171,90 @@ export class NavigationService {
 
   //SubRoleEnum
 
-  getNavigationByRole(roleId: number, subRoleId?: number): NavigationItem[] {
-    let navigation: NavigationItem[] = [];
 
-    // 1️⃣ Navegación base por ROL
-    switch (roleId) {
-      case RoleEnum.RH:
-        navigation = menuRh;
-        break;
+getNavigationByRole(roleId: number, subRoleId?: number): NavigationItem[] {
+  let navigation: NavigationItem[] = [];
 
-      case RoleEnum.SUADMIN:
-        // console.log(subRoleId);
-        navigation = menuSuAdmin;
-        break;
+  switch (roleId) {
+    case RoleEnum.SUPERADMIN:
+      navigation = menuSuperadmin;
+      break;
 
-      case RoleEnum.ADMIN:
-        navigation = menuAdmin;
-        break;
+    case RoleEnum.ADMIN:
+      navigation = menuAdmin;
+      break;
 
-      case RoleEnum.COLABORADOR:
-        navigation = menuColaborador;
-        break;
+    case RoleEnum.JEFE:
+      navigation = menuJefe;
+      break;
 
-      case RoleEnum.CLIENTE:
-        navigation = menuClientes;
-        break;
+    case RoleEnum.SUPERVISOR:
+      navigation = menuSupervisor;
+      break;
 
-      case RoleEnum.AGENTE:
-        navigation = menuAgentes;
-        break;
+    case RoleEnum.GUARDIA:
+      navigation = menuGuardia;
+      break;
 
-      case RoleEnum.PROVEDORES:
-        navigation = menuProvedores;
-        break;
-
-      case RoleEnum.REGISTRO_ACCESOS:
-        navigation = menuAccesos;
-        break;
-
-      case RoleEnum.GUARDIA:
-        navigation = menuSecurity;
-        break;
-
-      default:
-        navigation = [];
-        break;
-    }
+    default:
+      navigation = [];
+      break;
+  }
 
     // 2️⃣ Sobrescribir por SUBROL
-    if (subRoleId) {
-      switch (subRoleId) {
-        case SubRoleEnum.JEFE:
-          navigation = menuJefe;
-          break;
+    // if (subRoleId) {
+    //   switch (subRoleId) {
+    //     case SubRoleEnum.JEFE:
+    //       navigation = menuJefe;
+    //       break;
 
-        case SubRoleEnum.JAIME:
-          navigation = menuJaime;
-          break;
+    //     case SubRoleEnum.JAIME:
+    //       navigation = menuJaime;
+    //       break;
 
-        case SubRoleEnum.SABU:
-          navigation = menuSabu;
-          break;
+    //     case SubRoleEnum.SABU:
+    //       navigation = menuSabu;
+    //       break;
 
-        case SubRoleEnum.JACOBO:
-          navigation = menuJacobo;
-          break;
+    //     case SubRoleEnum.JACOBO:
+    //       navigation = menuJacobo;
+    //       break;
 
-        case SubRoleEnum.ADMIN:
-          navigation = menuSuAdmin_Admin;
-          break;
+    //     case SubRoleEnum.ADMIN:
+    //       navigation = menuSuAdmin_Admin;
+    //       break;
 
-        case SubRoleEnum.VENTAS:
-          navigation = menuVentas;
-          break;
+    //     case SubRoleEnum.VENTAS:
+    //       navigation = menuVentas;
+    //       break;
 
-        case SubRoleEnum.GERENTE:
-          navigation = menuColaborador_Gerente;
-          break;
+    //     case SubRoleEnum.GERENTE:
+    //       navigation = menuColaborador_Gerente;
+    //       break;
 
-        case SubRoleEnum.DIRECCION:
-          navigation = menuSuAdmin_Direccion;
-          break;
+    //     case SubRoleEnum.DIRECCION:
+    //       navigation = menuSuAdmin_Direccion;
+    //       break;
 
-        case SubRoleEnum.CONTRALORIA:
-          navigation = menuColaborador_Contraloria;
-          break;
+    //     case SubRoleEnum.CONTRALORIA:
+    //       navigation = menuColaborador_Contraloria;
+    //       break;
 
-        case SubRoleEnum.COORDINADOR:
-          navigation = menuColaborador_Coordinador;
-          break;
+    //     case SubRoleEnum.COORDINADOR:
+    //       navigation = menuColaborador_Coordinador;
+    //       break;
 
-        case SubRoleEnum.COMPRAS:
-          navigation = menuCompras;
-          break;
+    //     case SubRoleEnum.COMPRAS:
+    //       navigation = menuCompras;
+    //       break;
 
-        case SubRoleEnum.ALMACEN:
-          navigation = menuAlmacen;
-          break;
+    //     case SubRoleEnum.ALMACEN:
+    //       navigation = menuAlmacen;
+    //       break;
 
-        // futuros subroles aquí
-      }
-    }
+    //     // futuros subroles aquí
+    //   }
+    // }
 
     // 3️⃣ Seguridad
     if (!Array.isArray(navigation)) {
@@ -282,26 +265,5 @@ export class NavigationService {
     return [...navigation];
   }
 
-  getReportProdNavigation(roleId: number, subRoleId?: number): NavigationItem[] {
-    if (subRoleId === SubRoleEnum.JACOBO) {
-      // return [...menuReporteProd_Jacobo];
-    } else if (
-      subRoleId === SubRoleEnum.JEFE ||
-      subRoleId === SubRoleEnum.VENTAS ||
-      subRoleId === SubRoleEnum.JAIME ||
-      subRoleId === SubRoleEnum.SABU ||
-      subRoleId === SubRoleEnum.ADMIN ||
-      subRoleId === SubRoleEnum.DIRECCION ||
-      subRoleId === SubRoleEnum.GERENTE ||
-      subRoleId === SubRoleEnum.CONTRALORIA ||
-      subRoleId === SubRoleEnum.COORDINADOR ||
-      subRoleId === SubRoleEnum.COMPRAS ||
-      subRoleId === SubRoleEnum.ALMACEN ||
-      roleId === RoleEnum.SUADMIN
-    ) {
-      // return [...menuReporteProd_Jefe];
-    }
 
-    return [];
-  }
 }

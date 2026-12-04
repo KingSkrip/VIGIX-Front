@@ -70,28 +70,28 @@ export class SignInComponent implements OnInit, OnDestroy {
     // ------------------------------------------------------------
     // Ciclo de vida
     // ------------------------------------------------------------
-async ngOnInit(): Promise<void> {
-    // El flag es síncrono (localStorage), así que elegimos el método
-    // antes del await y evitamos el parpadeo de Clave -> Huella.
-    if (this._passkeys.hasLocalPasskey()) {
-        this.method = 'biometric';
-    }
+    async ngOnInit(): Promise<void> {
+        // El flag es síncrono (localStorage), así que elegimos el método
+        // antes del await y evitamos el parpadeo de Clave -> Huella.
+        if (this._passkeys.hasLocalPasskey()) {
+            this.method = 'biometric';
+        }
 
-    try {
-        this.biometricSupported = await this._passkeys.isAvailable();
-        this.canUsePasskey = this.biometricSupported && this._passkeys.hasLocalPasskey();
-    } catch {
-        this.biometricSupported = false;
-        this.canUsePasskey = false;
-    }
+        try {
+            this.biometricSupported = await this._passkeys.isAvailable();
+            this.canUsePasskey = this.biometricSupported && this._passkeys.hasLocalPasskey();
+        } catch {
+            this.biometricSupported = false;
+            this.canUsePasskey = false;
+        }
 
-    // Si al final no se puede usar la huella, regresamos a contraseña.
-    if (!this.canUsePasskey) {
-        this.method = 'password';
-    }
+        // Si al final no se puede usar la huella, regresamos a contraseña.
+        if (!this.canUsePasskey) {
+            this.method = 'password';
+        }
 
-    this._cdr.markForCheck();
-}
+        this._cdr.markForCheck();
+    }
 
     ngOnDestroy(): void {
         this.stopQrScan();
@@ -112,95 +112,95 @@ async ngOnInit(): Promise<void> {
         }
     }
 
-// ------------------------------------------------------------
-// 1) Correo + contraseña
-// ------------------------------------------------------------
-async signIn(replaceSession = false): Promise<void> {
-    if (this.signInForm.invalid) {
-        this.signInForm.markAllAsTouched();
-        return;
-    }
-
-    if (this.loading) return;
-
-    this.loading = true;
-    this.showAlert = false;
-
-    try {
-        await firstValueFrom(
-            this._authService.signIn(this.signInForm.getRawValue(), replaceSession)
-        );
-    } catch (error: any) {
-        const code = error?.error?.code;
-
-        this.loading = false;
-        this._cdr.markForCheck();
-
-        // Ya hay una sesión abierta en otro navegador/dispositivo
-        if (code === 'SESSION_ALREADY_ACTIVE') {
-            const ok = confirm(
-                'Ya tienes una sesión abierta en otro navegador o dispositivo.\n\n' +
-                '¿Quieres cerrarla y entrar aquí?'
-            );
-
-            if (ok) {
-                // No reseteamos la contraseña: la reutilizamos
-                await this.signIn(true);
-            }
+    // ------------------------------------------------------------
+    // 1) Correo + contraseña
+    // ------------------------------------------------------------
+    async signIn(replaceSession = false): Promise<void> {
+        if (this.signInForm.invalid) {
+            this.signInForm.markAllAsTouched();
             return;
         }
 
-        if (code === 'PWA_REQUIRED') {
-            this._showError('Debes ingresar desde la aplicación instalada.');
-        } else {
-            this._showError(
-                error?.error?.message ?? 'Usuario o contraseña incorrectos.'
+        if (this.loading) return;
+
+        this.loading = true;
+        this.showAlert = false;
+
+        try {
+            await firstValueFrom(
+                this._authService.signIn(this.signInForm.getRawValue(), replaceSession)
             );
+        } catch (error: any) {
+            const code = error?.error?.code;
+
+            this.loading = false;
+            this._cdr.markForCheck();
+
+            // Ya hay una sesión abierta en otro navegador/dispositivo
+            if (code === 'SESSION_ALREADY_ACTIVE') {
+                const ok = confirm(
+                    'Ya tienes una sesión abierta en otro navegador o dispositivo.\n\n' +
+                    '¿Quieres cerrarla y entrar aquí?'
+                );
+
+                if (ok) {
+                    // No reseteamos la contraseña: la reutilizamos
+                    await this.signIn(true);
+                }
+                return;
+            }
+
+            if (code === 'PWA_REQUIRED') {
+                this._showError('Debes ingresar desde la aplicación instalada.');
+            } else {
+                this._showError(
+                    error?.error?.message ?? 'Usuario o contraseña incorrectos.'
+                );
+            }
+
+            this.signInForm.controls.password.reset();
+            this._cdr.markForCheck();
+            return;
         }
 
-        this.signInForm.controls.password.reset();
-        this._cdr.markForCheck();
-        return;
+        // Login correcto: intentamos activar la huella (si aplica).
+        await this._enrollPasskeyIfNeeded();
+
+        this.loading = false;
+        this._router.navigateByUrl('/dashboard');
     }
 
-    // Login correcto: intentamos activar la huella (si aplica).
-    await this._enrollPasskeyIfNeeded();
+    // ------------------------------------------------------------
+    // Registro de passkey después de un login exitoso
+    // ------------------------------------------------------------
+    private async _enrollPasskeyIfNeeded(): Promise<void> {
+        // El dispositivo no soporta huella/rostro: nada que hacer
+        if (!this.biometricSupported) return;
 
-    this.loading = false;
-    this._router.navigateByUrl('/dashboard');
-}
+        try {
+            // Ya autenticados, le preguntamos al backend si ESTE dispositivo
+            // ya tiene passkey (sincroniza el flag local de paso).
+            const enabled = await this._passkeys.isEnabled();
+            if (enabled) return;
 
-// ------------------------------------------------------------
-// Registro de passkey después de un login exitoso
-// ------------------------------------------------------------
-private async _enrollPasskeyIfNeeded(): Promise<void> {
-    // El dispositivo no soporta huella/rostro: nada que hacer
-    if (!this.biometricSupported) return;
+            await this._passkeys.register(this._deviceName());
+        } catch (error: any) {
+            // Canceló el diálogo de huella: no pasa nada
+            if (error?.name === 'NotAllowedError') return;
 
-    try {
-        // Ya autenticados, le preguntamos al backend si ESTE dispositivo
-        // ya tiene passkey (sincroniza el flag local de paso).
-        const enabled = await this._passkeys.isEnabled();
-        if (enabled) return;
-
-        await this._passkeys.register(this._deviceName());
-    } catch (error: any) {
-        // Canceló el diálogo de huella: no pasa nada
-        if (error?.name === 'NotAllowedError') return;
-
-        // Cualquier otro error no debe bloquear el acceso
-        console.warn('[PASSKEY] No se pudo registrar:', error);
+            // Cualquier otro error no debe bloquear el acceso
+            console.warn('[PASSKEY] No se pudo registrar:', error);
+        }
     }
-}
 
-private _deviceName(): string {
-    const ua = navigator.userAgent;
-    if (/android/i.test(ua)) return 'Android';
-    if (/iphone|ipad/i.test(ua)) return 'iPhone / iPad';
-    if (/windows/i.test(ua)) return 'Windows';
-    if (/mac/i.test(ua)) return 'Mac';
-    return 'Dispositivo';
-}
+    private _deviceName(): string {
+        const ua = navigator.userAgent;
+        if (/android/i.test(ua)) return 'Android';
+        if (/iphone|ipad/i.test(ua)) return 'iPhone / iPad';
+        if (/windows/i.test(ua)) return 'Windows';
+        if (/mac/i.test(ua)) return 'Mac';
+        return 'Dispositivo';
+    }
 
     // ------------------------------------------------------------
     // 2) Huella / rostro / patrón del teléfono (WebAuthn / Passkeys)

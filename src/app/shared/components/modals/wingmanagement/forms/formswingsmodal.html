@@ -1,0 +1,172 @@
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div
+      class="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 text-black shadow-xl dark:border-dark-400 dark:bg-dark-700 dark:text-white sm:p-6"
+    >
+      <div
+        class="flex items-center justify-between border-b border-gray-200 pb-4 dark:border-dark-400"
+      >
+        <h2 class="font-display text-lg font-semibold">
+          {{ isEditing() ? 'Editar ala' : 'Nueva ala' }}
+        </h2>
+        <button
+          type="button"
+          (click)="closeForm()"
+          class="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-600"
+          aria-label="Cerrar formulario"
+        >
+          <mat-icon svgIcon="heroicons_outline:x-mark" class="!h-5 !w-5"></mat-icon>
+        </button>
+      </div>
+
+      @if (formError(); as ferr) {
+        <div
+          class="mt-4 rounded-xl border border-danger-500/30 bg-danger-500/10 px-3.5 py-2.5 text-xs font-medium text-danger-700 dark:text-danger-400"
+        >
+          {{ ferr }}
+        </div>
+      }
+
+      <div class="mt-4 space-y-4">
+        <!-- Empresa (solo al crear y solo si hay varias) -->
+        @if (!isEditing() && showCompanySelect()) {
+          <div>
+            <label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-black dark:text-white"
+            >
+              Empresa *
+            </label>
+            <select
+              [ngModel]="form().company_id"
+              (ngModelChange)="patchForm('company_id', $event)"
+              class="h-10 w-full rounded-xl border border-gray-200 bg-card px-3 text-sm text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500"
+            >
+              <option [ngValue]="null">Selecciona una empresa...</option>
+              @for (c of companies(); track c.id) {
+                <option [ngValue]="c.id">{{ c.name }}</option>
+              }
+            </select>
+            @if (fieldError('company_id'); as e) {
+              <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ e }}</p>
+            }
+          </div>
+        }
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <!-- Nombre -->
+          <div>
+            <label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-black dark:text-white"
+            >
+              Nombre *
+            </label>
+            <input
+              type="text"
+              [ngModel]="form().name"
+              (ngModelChange)="patchForm('name', $event)"
+              placeholder="Ej. Ala norte"
+              class="h-10 w-full rounded-xl border border-gray-200 bg-card px-3 text-sm text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500"
+            />
+            @if (fieldError('name'); as e) {
+              <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ e }}</p>
+            }
+          </div>
+
+          <!-- Código -->
+          <div>
+            <label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-black dark:text-white"
+            >
+              Código *
+            </label>
+            <input
+              type="text"
+              [ngModel]="form().code"
+              (ngModelChange)="patchForm('code', $event)"
+              placeholder="Ej. NORTE-1"
+              maxlength="30"
+              class="h-10 w-full rounded-xl border border-gray-200 bg-card px-3 font-mono text-sm uppercase text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500"
+            />
+            @if (fieldError('code'); as e) {
+              <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ e }}</p>
+            }
+          </div>
+        </div>
+
+        <!-- Activa al crear -->
+        @if (!isEditing()) {
+          <label class="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+            <input
+              type="checkbox"
+              [ngModel]="form().is_active"
+              (ngModelChange)="patchForm('is_active', $event)"
+              class="h-4 w-4 rounded border-gray-300 text-accent-500 focus:ring-accent-500 dark:border-dark-400 dark:bg-dark-600"
+            />
+            <span>Ala activa al crear</span>
+          </label>
+        }
+
+        <!-- Descripción -->
+        <div>
+          <label
+            class="mb-1 block text-xs font-semibold uppercase tracking-wider text-black dark:text-white"
+          >
+            Descripción
+          </label>
+          <textarea
+            rows="2"
+            [ngModel]="form().description"
+            (ngModelChange)="patchForm('description', $event)"
+            placeholder="Para qué sirve esta ala..."
+            class="w-full rounded-xl border border-gray-200 bg-card p-3 text-sm text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500"
+          ></textarea>
+          @if (fieldError('description'); as e) {
+            <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ e }}</p>
+          }
+        </div>
+
+        <!-- Ubicación -->
+        <div>
+          <label
+            class="mb-1 block text-xs font-semibold uppercase tracking-wider text-black dark:text-white"
+          >
+            Ubicación
+          </label>
+          <textarea
+            rows="2"
+            [ngModel]="form().location_description"
+            (ngModelChange)="patchForm('location_description', $event)"
+            placeholder="Edificio, piso o referencias para llegar..."
+            class="w-full rounded-xl border border-gray-200 bg-card p-3 text-sm text-black focus:border-accent-500 focus:outline-none dark:border-dark-400 dark:bg-dark-600 dark:text-white dark:focus:border-primary-500"
+          ></textarea>
+          @if (fieldError('location_description'); as e) {
+            <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ e }}</p>
+          }
+        </div>
+      </div>
+
+      <div
+        class="mt-6 flex items-center justify-end gap-2 border-t border-gray-200 pt-4 dark:border-dark-400"
+      >
+        <button
+          type="button"
+          [disabled]="saving()"
+          (click)="closeForm()"
+          class="h-10 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-400 dark:text-gray-200 dark:hover:bg-dark-600"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          [disabled]="!canSave()"
+          (click)="save()"
+          class="inline-flex h-10 items-center justify-center rounded-xl bg-accent-500 px-5 text-sm font-semibold text-white transition hover:bg-accent-600 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-primary-500 dark:hover:bg-primary-600"
+        >
+          {{ saving() ? 'Guardando...' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  </div>
